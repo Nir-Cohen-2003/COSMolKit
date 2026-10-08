@@ -139,3 +139,16 @@ Ordinary new APIs must not require generator, runner or consumer-sample changes.
 `tests/runtime.py` and `tests/positive.py` contain only a few fixed framework
 examples; they do not enumerate business APIs. New projection protocols require
 an explicit design decision.
+
+## Build a Conda package with Pixi
+
+From the repository root, use Pixi with the `pixi-build` preview enabled:
+
+```bash
+pixi build --path pixi.toml --output-dir /tmp/cosmolkit-pixi-dist
+```
+
+This builds a local native Conda artifact alongside the maturin wheel workflow.
+The build needs the complete Rust workspace and sibling crate sources. The
+Conda package targets linux-64 and Python 3.12 or later; its version and the
+embedded Python distribution follow the workspace package version.
