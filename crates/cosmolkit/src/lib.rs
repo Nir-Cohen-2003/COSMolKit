@@ -151,6 +151,17 @@ pub use inchi::{
     InchiDiagnostic, InchiDiagnosticLevel, InchiReadParams, InchiResult, InchiWriteParams,
     inchi_to_key,
 };
+#[cfg(feature = "cap-msready")]
+mod msready;
+#[cfg(feature = "cap-msready")]
+pub use cosmolkit_msready::{
+    MsReadyAtomDisposition, MsReadyAtomDispositionKind, MsReadyCompositionEntry, MsReadyEvent,
+    MsReadyEventKind, MsReadyExclusion, MsReadyFailure, MsReadyFailureEvidence, MsReadyFailureKind,
+    MsReadyHydrogenDisposition, MsReadyHydrogenDispositionKind, MsReadyIdentifierDiagnostics,
+    MsReadyInputLink, MsReadyLocation, MsReadyOrigin, MsReadyOriginal, MsReadyParams,
+    MsReadyProduct, MsReadyProtonCarrier, MsReadyResult, MsReadyRunInfo, MsReadyStage,
+    MsReadyStatus, MsReadyWarning,
+};
 #[cfg(feature = "cap-reaction")]
 mod reaction;
 #[cfg(all(feature = "cap-reaction", not(feature = "cap-smiles")))]
@@ -1074,3 +1085,25 @@ pub use topological_torsion::__configuration_TopologicalTorsionFingerprintParams
 pub use cosmolkit_core::{
     __ck_configuration_GasteigerChargeParams, __configuration_GasteigerChargeParams,
 };
+
+// Native rustdoc feature probes, like tests/support/feature_gate_docs.rs.
+// Each absent item is checked separately so one missing symbol cannot mask another.
+#[cfg(all(doctest, not(feature = "cap-msready")))]
+mod msready_feature_gate_docs {
+    /// ```compile_fail,E0599
+    /// let _ = cosmolkit::Molecule::with_msready;
+    /// ```
+    const WITH_MSREADY: () = ();
+    /// ```compile_fail,E0599
+    /// let _ = cosmolkit::Molecule::with_msready_with_params;
+    /// ```
+    const WITH_PARAMS: () = ();
+    /// ```compile_fail,E0432
+    /// use cosmolkit::MsReadyParams;
+    /// ```
+    const PARAMS: () = ();
+    /// ```compile_fail,E0432
+    /// use cosmolkit::MsReadyResult;
+    /// ```
+    const RESULT: () = ();
+}

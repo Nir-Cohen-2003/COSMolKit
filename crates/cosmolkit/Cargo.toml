@@ -84,6 +84,7 @@ cap-forcefields = ["dep:cosmolkit-search", "dep:cosmolkit-forcefields", "dep:cos
 cap-hashing = ["dep:cosmolkit-fingerprints", "dep:cosmolkit-core"]
 cap-inchi = ["dep:cosmolkit-inchi", "dep:cosmolkit-core"]
 cap-io = ["dep:cosmolkit-io", "cosmolkit-io/molecule", "dep:cosmolkit-core"]
+cap-msready = ["dep:cosmolkit-msready"]
 cap-matrices = ["dep:cosmolkit-core"]
 cap-transforms = ["dep:cosmolkit-core"]
 cap-fragmentation = ["cap-transforms", "dep:cosmolkit-search", "dep:cosmolkit-reaction"]
@@ -121,6 +122,8 @@ cosmolkit-search = { version = "0.6.4", path = "../cosmolkit-search", optional =
 cosmolkit-smiles = { version = "0.6.4", path = "../cosmolkit-smiles", optional = true }
 cosmolkit-stereo = { version = "0.6.4", path = "../cosmolkit-stereo", optional = true, default-features = false }
 cosmolkit-tautomer = { version = "0.6.4", path = "../cosmolkit-tautomer", optional = true }
+
+cosmolkit-msready = { version = "0.6.4", path = "../cosmolkit-msready", optional = true }
 
 [dev-dependencies]
 serde_json = { version = "1", features = ["float_roundtrip"] }
@@ -373,3 +376,11 @@ required-features = ["cap-smiles", "cap-sanitize"]
 [[test]]
 name = "recovery_rdkit_chem29"
 required-features = ["cap-batch", "cap-smiles"]
+
+[[test]]
+name = "msready"
+required-features = ["cap-msready", "cap-smiles"]
+
+[[example]]
+name = "msready"
+required-features = ["cap-smiles", "cap-msready"]
