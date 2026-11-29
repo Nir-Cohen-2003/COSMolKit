@@ -22,9 +22,12 @@ The internally parallel batch preserves input order, individual failures and
 native results. A shared parameter object or an aligned parameter list may be
 supplied. No RDKit parity or legacy ``frag_match`` behavior is implied.
 
-For repeated screening, prepare the right axis once and reuse it. Fingerprint
-batches contain ordered optional fingerprints, valid masks, indexed typed
-failures and serializable provenance. Configurations and actual widths must be
+For repeated screening, prepare the right axis once and reuse it. Prepared
+fingerprint batches contain ordered optional fingerprints, valid masks, indexed
+typed failures and serializable provenance. Batches constructed directly or
+returned by other producers have no preparation metadata; bulk comparison
+rejects them until prepared with an explicit configuration. Configurations and
+actual widths must be
 compatible; density-folded fingerprints can have different widths and are
 rejected globally before output is written. Precomputed fingerprints carry a
 *caller-declared*, not verified, configuration.
@@ -68,6 +71,11 @@ according to the Native profile. It applies no general carbon filter and does
 not select a first or largest product for an application. See each result's
 status, exclusions, event locations and atom dispositions rather than assuming
 that every input produces a product.
+Detached topology snapshots expose atom degrees in atom order through
+``topology.degrees``, along with ``atoms``, ``bonds``, ``substance_groups`` and
+``stereo_groups``. Atom and bond fields are read-only properties; bond
+``is_conjugated`` retains the stored annotation. Invalid adjacency raises the
+native topology validation error.
 
 Morgan configuration forwards generator settings, optional root/ignored atoms,
 custom invariants, conformer ID and feature-pattern query stored state. Ordinary
@@ -84,8 +92,8 @@ the copy, not after a disk flush: call ``memmap.flush()`` as required by the
 consumer before recording its own completed blocks. There is no built-in cache,
 resume policy or crash-durability guarantee.
 
-Both wheel, Conda package and runtime report version 0.6.1. Reproducible local
-build and test commands are documented in ``python/DEV.md``.
+Both wheel, Conda package and runtime report version 0.6.4. Reproducible local
+build and test commands are documented in ``python/dev.md``.
 
 Detached molecule property values of kind ``StringVector`` expose
 ``as_string_vector()`` for strict UTF-8 text and ``as_string_vector_bytes()``
@@ -150,17 +158,16 @@ parameters with each input; ``None`` uses defaults.
 Fingerprint configuration reference
 -----------------------------------
 
-``MorganParams`` defaults to ``radius=3``, ``include_chirality=False``,
+``MorganFingerprintParams`` exposes generator fields directly and defaults to ``radius=3``, ``include_chirality=False``,
 ``use_bond_types=True``, ``include_ring_membership=True``,
 ``only_nonzero_invariants=False``, ``include_redundant_environments=False``,
 ``fp_size=2048``, ``count_simulation=False``, ``count_bounds=None`` (resolved
-to ``[1, 2, 4, 8]``), and ``bits_per_feature=1``. The separately supplied
-``MorganFingerprintParams`` defaults ``generator=None``, ``from_atoms=None``,
+to ``[1, 2, 4, 8]``), and ``bits_per_feature=1``. The same configuration defaults ``from_atoms=None``,
 ``ignore_atoms=None``, ``custom_atom_invariants=None``,
 ``custom_bond_invariants=None``, ``conformer_id=-1`` and ``invariants=None``.
 The last selects default connectivity invariants; explicit
-``MorganInvariants.connectivity()``, ``.features()`` and
-``.feature_patterns(patterns)`` are also available. Radius controls environment
+``MorganInvariants.Connectivity``, ``.Features`` and
+``.FeaturePatterns(patterns)`` are also available. Radius controls environment
 expansion; the chirality, bond-type and ring-membership switches select
 invariant details, while the two remaining flags control nonzero and redundant
 environments. ``fp_size`` and ``bits_per_feature`` control the dense bit
@@ -175,17 +182,17 @@ before any output write.
 ``TopologicalFingerprintParams`` defaults to ``min_path=1``, ``max_path=7``,
 ``fp_size=2048``, ``num_bits_per_feature=2``, ``use_hs=True``,
 ``target_density=0.0``, ``min_size=128``, ``branched_paths=True``,
-``use_bond_order=True``, ``atom_invariants=None`` and ``from_atoms=None``.
+``use_bond_order=True``, ``atom_invariants=None``, ``from_atoms=None`` and ``ignore_atoms=None``.
 The path limits select path lengths, ``use_hs`` includes hydrogen paths,
 ``branched_paths`` permits branched paths, and ``use_bond_order`` controls
-bond-order information. ``atom_invariants`` and ``from_atoms`` are explicit
+bond-order information. ``atom_invariants``, ``from_atoms`` and ``ignore_atoms`` are explicit
 per-call overrides; ``num_bits_per_feature`` controls bit placement. A positive
 ``target_density`` enables density folding subject to ``min_size``. The
 density option may fold individual fingerprints to different actual
 widths. Any heterogeneous valid widths across either axis are rejected, even
 when the other axis is empty; no padding or refolding is applied. Parser
 settings can be supplied through ``SmilesParseParams``. The generated API
-reference for ``MorganParams``, ``MorganFingerprintParams`` and
+reference for ``MorganGeneratorParams``, ``MorganFingerprintParams`` and
 ``TopologicalFingerprintParams`` describes the individual fields.
 
 Scores, execution and memory

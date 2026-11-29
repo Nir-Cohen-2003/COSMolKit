@@ -1,5 +1,6 @@
 """Regressions for isolated package artifact workflow."""
 import importlib.util
+import hashlib
 import json
 from pathlib import Path
 import subprocess
@@ -17,10 +18,44 @@ spec.loader.exec_module(workflow)
 def wheel(path, name="cosmolkit", version="0.6.1"):
     with zipfile.ZipFile(path, "w") as archive:
         archive.writestr("cosmolkit-0.6.1.dist-info/METADATA", f"Name: {name}\nVersion: {version}\n")
-        archive.writestr("cosmolkit/cosmolkit.abi3.so", b"test-native-extension")
+        archive.writestr("cosmolkit/_native.abi3.so", b"test-native-extension")
+        from packaging.utils import parse_wheel_filename
+        tags = parse_wheel_filename(path.name)[3]
+        archive.writestr("cosmolkit-0.6.1.dist-info/WHEEL", "Wheel-Version: 1.0\n" + "".join(f"Tag: {tag}\n" for tag in sorted(tags, key=str)))
 
 
 class PythonPackageWorkflowTests(unittest.TestCase):
+    def test_wheel_tag_sets_manifest_glibc_and_changes_receipt_identity(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            wheel_235 = Path(tmp) / "cosmolkit-0.6.4-cp39-abi3-manylinux_2_35_x86_64.whl"
+            wheel_228 = Path(tmp) / "cosmolkit-0.6.4-cp39-abi3-manylinux_2_28_x86_64.whl"
+            wheel_legacy = Path(tmp) / "cosmolkit-0.6.4-cp39-abi3-manylinux2014_x86_64.whl"
+            wheel_unknown = Path(tmp) / "cosmolkit-0.6.4-cp39-abi3-linux_x86_64.whl"
+            for path in (wheel_235, wheel_228, wheel_legacy, wheel_unknown):
+                wheel(path)
+            with patch.object(workflow, "manifest", return_value={"feature": {"dev": {"pypi-dependencies": {}}}}):
+                first = workflow.artifact_manifest(workflow.wheel_glibc(wheel_235))
+                second = workflow.artifact_manifest(workflow.wheel_glibc(wheel_228))
+            self.assertIn('version = "2.35"', first)
+            self.assertIn('version = "2.28"', second)
+            self.assertNotEqual(hashlib.sha256(first.encode()).hexdigest(), hashlib.sha256(second.encode()).hexdigest())
+            self.assertEqual(workflow.wheel_glibc(wheel_legacy), "2.17")
+            with self.assertRaisesRegex(ValueError, "no supported manylinux"):
+                workflow.wheel_glibc(wheel_unknown)
+            with zipfile.ZipFile(wheel_235, "w") as archive:
+                archive.writestr("cosmolkit-0.6.4.dist-info/WHEEL", "Tag: cp39-abi3-manylinux_2_28_x86_64\n")
+            with self.assertRaisesRegex(ValueError, "tags differ"):
+                workflow.wheel_glibc(wheel_235)
+
+    def test_stub_generation_uses_documented_extractor_and_checks(self):
+        with patch.object(workflow, "run") as run:
+            workflow.generate_stubs()
+        commands = [call.args[0] for call in run.call_args_list]
+        self.assertEqual(commands[0], [workflow.sys.executable, workflow.ROOT / "python/build_stubs.py",
+                                       "--extractor", workflow.ROOT / "target/pyo3-tools/bin/pyo3-introspection"])
+        self.assertEqual(commands[1:], [[workflow.sys.executable, workflow.ROOT / "python/check_stubs.py"],
+                                        [workflow.sys.executable, workflow.ROOT / "python/registry_check.py"]])
+
     def test_argument_vector_preserves_path_and_failure(self):
         with patch.object(workflow.subprocess, "run", side_effect=subprocess.CalledProcessError(1, ["pixi"])) as call:
             with self.assertRaises(subprocess.CalledProcessError):

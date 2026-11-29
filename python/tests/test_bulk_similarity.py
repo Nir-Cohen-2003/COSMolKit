@@ -11,31 +11,57 @@ def morgan_config(**kwargs):
     return ck.FingerprintConfig.morgan(ck.MorganFingerprintParams(**kwargs))
 
 
+def prepared_metadata(batch: ck.FingerprintBatch) -> ck.FingerprintBatchMetadata:
+    metadata = batch.metadata
+    assert metadata is not None
+    return metadata
+
+
+def json_object(value: object) -> dict[str, object]:
+    assert isinstance(value, dict)
+    assert all(isinstance(key, str) for key in value)
+    return {key: item for key, item in value.items() if isinstance(key, str)}
+
+
+def json_list(value: object) -> list[object]:
+    assert isinstance(value, list)
+    return [item for item in value]
+
+
 def test_feature_patterns_survive_python_handoffs_and_reuse():
     patterns = [ck.QueryGraph.from_smarts("[$([C]=O)]"), ck.QueryGraph.from_smarts("[N]")]
-    invariants = ck.MorganInvariants.feature_patterns(patterns)
+    invariants = ck.MorganInvariants.FeaturePatterns(patterns)
     params = ck.MorganFingerprintParams(invariants=invariants)
     reconstructed = ck.MorganFingerprintParams(invariants=params.invariants)
     config = ck.FingerprintConfig.morgan(params)
     copied_config = ck.FingerprintConfig.morgan(reconstructed)
     a = ck.FingerprintBatch.from_smiles(["CC=O", "CCN"], config=config)
     b = ck.FingerprintBatch.from_smiles(["CC=O", "CCN"], config=copied_config)
-    assert a.metadata.configuration == b.metadata.configuration
-    assert a.metadata.configuration["invariants"]["kind"] == "feature_patterns"
-    assert len(a.metadata.configuration["invariants"]["patterns"]) == 2
-    first, second = a.metadata.configuration["invariants"]["patterns"]
+    a_metadata = prepared_metadata(a)
+    b_metadata = prepared_metadata(b)
+    assert a_metadata.configuration == b_metadata.configuration
+    invariants_json = json_object(a_metadata.configuration["invariants"])
+    assert invariants_json["kind"] == "feature_patterns"
+    patterns_json = json_list(invariants_json["patterns"])
+    assert len(patterns_json) == 2
+    first, second = map(json_object, patterns_json)
     assert first != second
-    recursive = first["graph"]["atoms"][0]["predicate"]["predicate"]
+    first_graph = json_object(first["graph"])
+    first_atom = json_object(json_list(first_graph["atoms"])[0])
+    recursive = json_object(json_object(first_atom["predicate"])["predicate"])
     assert recursive["kind"] == "RecursiveSmarts"
-    nested = recursive["value"]["graph"]
-    assert nested["atoms"][0]["properties"] == [{"key": {"bytes": list(b"_SmilesStart")}, "value": {"kind": "Int", "value": 1}}]
-    assert nested["atoms"][0]["identity"]["atomic_number"] == 6
-    assert nested["atoms"][1]["identity"]["atomic_number"] == 8
+    nested = json_object(json_object(recursive["value"])["graph"])
+    nested_atoms = json_list(nested["atoms"])
+    nested_first = json_object(nested_atoms[0])
+    nested_second = json_object(nested_atoms[1])
+    assert nested_first["properties"] == [{"key": {"bytes": list(b"_SmilesStart")}, "value": {"kind": "Int", "value": 1}}]
+    assert json_object(nested_first["identity"])["atomic_number"] == 6
+    assert json_object(nested_second["identity"])["atomic_number"] == 8
     del patterns, invariants, params, reconstructed, config, copied_config
     gc.collect()
     result = ck.cross_similarity(a, b)
     np.testing.assert_array_equal(np.diag(result.scores), np.ones(2, dtype=np.float32))
-    assert a.metadata.to_dict() == json.loads(json.dumps(a.metadata.to_dict()))
+    assert a_metadata.to_dict() == json.loads(json.dumps(a_metadata.to_dict()))
 
 
 @pytest.mark.parametrize("family", ["morgan", "topological"])
@@ -70,8 +96,8 @@ def test_precomputed_missing_provenance_and_prewrite_failures():
     config = morgan_config()
     left = ck.FingerprintBatch.from_fingerprints([ck.Fingerprint.from_on_bits(8, [0, 2]), None], config=config)
     right = ck.FingerprintBatch.from_fingerprints([ck.Fingerprint.from_on_bits(8, [0, 3])], config=config)
-    assert left.metadata.origin == ck.FingerprintBatchOrigin.CallerDeclared
-    assert left.metadata.actual_widths == [8, None]
+    assert prepared_metadata(left).origin == ck.FingerprintBatchOrigin.CallerDeclared
+    assert prepared_metadata(left).actual_widths == [8, None]
     assert left.errors[0].stage == ck.FingerprintInputStage.MissingFingerprint
     assert left.errors[0].cause is None and left.errors[0].input is None
     assert ck.cross_similarity(left, right).scores[0, 0] == np.float32(1 / 3)
@@ -175,7 +201,7 @@ def test_memmap_resumable_blocks_persist_and_moderate_shape(tmp_path):
 def test_density_folded_actual_widths_reject_before_output_even_empty_axis():
     config = ck.FingerprintConfig.topological(ck.TopologicalFingerprintParams(fp_size=1024, target_density=0.2, min_size=128))
     mixed = ck.FingerprintBatch.from_smiles(["CCO", "c1ccccc1C(=O)NCCN"], config=config)
-    assert mixed.metadata.actual_widths == [128, 512]
+    assert prepared_metadata(mixed).actual_widths == [128, 512]
     one = ck.FingerprintBatch.from_smiles(["CCO"], config=config)
     out = np.full((1, 2), 31, dtype=np.float32)
     with pytest.raises(ck.BulkSimilarityError) as caught:
@@ -188,8 +214,7 @@ def test_density_folded_actual_widths_reject_before_output_even_empty_axis():
 
 
 def test_dense_count_simulation_config_rejected_before_any_output_write():
-    generator = ck.MorganParams(fp_size=4, count_simulation=True)
-    config = morgan_config(generator=generator)
+    config = morgan_config(fp_size=4, count_simulation=True)
     for smiles in ([], ["CCO"]):
         with pytest.raises(ck.BulkSimilarityError) as caught:
             ck.FingerprintBatch.from_smiles(smiles, config=config)
@@ -201,3 +226,22 @@ def test_dense_count_simulation_config_rejected_before_any_output_write():
     with pytest.raises(ck.BulkSimilarityError):
         ck.cross_similarity_smiles(["CCO"], ["CCN"], config=config, out=out)
     assert out[0, 0] == 37
+
+
+def test_prepared_selection_remaps_failures_and_unprepared_batches_reject_output():
+    config = morgan_config()
+    batch = ck.FingerprintBatch.from_smiles(["CCO", "C>>O", "CN"], config=config)
+    selected = batch[[1, 1, 0]]
+    assert selected.valid_mask == [False, False, True]
+    assert [error.index for error in selected.errors] == [0, 1]
+    assert [error.input for error in selected.errors] == ["C>>O", "C>>O"]
+    assert prepared_metadata(selected).actual_widths == [None, None, prepared_metadata(batch).actual_widths[0]]
+    empty = batch[[]]
+    assert len(empty) == 0 and empty.errors == [] and prepared_metadata(empty).actual_widths == []
+    plain = ck.FingerprintBatch([ck.Fingerprint.from_on_bits(8, [1])])
+    assert plain.metadata is None
+    out = np.full((1, 1), 29, dtype=np.float32)
+    with pytest.raises(ck.BulkSimilarityError) as caught:
+        ck.cross_similarity(plain, plain, out=out)
+    assert caught.value.kind == "missing_configuration"
+    assert caught.value.side == "left" and out[0, 0] == 29

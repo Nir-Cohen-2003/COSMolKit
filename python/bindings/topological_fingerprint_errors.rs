@@ -19,10 +19,10 @@ type TopologicalSource = Source<
     >,
 >;
 
-error_projection!(TopologicalFingerprintError, TopologicalFingerprintErrorKind, ck::TopologicalFingerprintError, "fingerprint", {
+error_projection!(retained TopologicalFingerprintError, TopologicalFingerprintErrorKind, ck::TopologicalFingerprintError, "fingerprint", {
     InvalidArguments { reason: &'static str }, OutputNotRequested { field: &'static str },
     Topology(_), Query(_), Paths(_), Value(_),
-}, cause = |inner: &ck::TopologicalFingerprintError| match inner {
+}, cause = |inner: &crate::retained_error::RetainedError<ck::TopologicalFingerprintError>| match inner.as_ref() {
     ck::TopologicalFingerprintError::InvalidArguments { .. } | ck::TopologicalFingerprintError::OutputNotRequested { .. } => None,
     ck::TopologicalFingerprintError::Topology(value) => Some(TopologyValidationError::from_rust(value.clone())),
     ck::TopologicalFingerprintError::Query(value) => Some(QueryGraphError::from_rust(value.clone())),

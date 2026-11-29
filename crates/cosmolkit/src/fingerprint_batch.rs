@@ -21,7 +21,9 @@ impl FingerprintBatch {
             .flatten()
             .next()
             .map_or(width, Fingerprint::n_bits);
-        Self { values, n_bits,
+        Self {
+            values,
+            n_bits,
             #[cfg(all(feature = "cap-smiles", feature = "cap-batch"))]
             preparation: None,
         }
@@ -80,7 +82,9 @@ impl FingerprintBatch {
 }
 
 impl PartialEq for FingerprintBatch {
-    fn eq(&self, other: &Self) -> bool { self.values == other.values && self.n_bits == other.n_bits }
+    fn eq(&self, other: &Self) -> bool {
+        self.values == other.values && self.n_bits == other.n_bits
+    }
 }
 
 impl From<Vec<Option<Fingerprint>>> for FingerprintBatch {

@@ -2515,7 +2515,7 @@ binding_contract! {
             feature: "cap-fingerprints", status: experimental, role: parameter_selector,
         },
         #[cfg(feature = "cap-fingerprints")]
-        { semantic_id: "MorganInvariants.feature_patterns", item: callable, owner: type_, rust: crate::MorganInvariants::feature_patterns, python: "feature_patterns", javascript: "featurePatterns", feature: "cap-fingerprints", status: native, kind: static_, parameters: [{name: patterns, type: Vec<crate::QueryGraph>, default: required}], output: crate::MorganInvariants, error: none, state: value_returning, operation: none, signature: fn(Vec<crate::QueryGraph>) -> crate::MorganInvariants },
+        { semantic_id: "MorganInvariants.FeaturePatterns", item: callable, owner: type_, rust: crate::MorganInvariants::FeaturePatterns, python: "FeaturePatterns", javascript: "FeaturePatterns", feature: "cap-fingerprints", status: native, kind: static_, parameters: [{name: patterns, type: Vec<crate::QueryGraph>, default: required}], output: crate::MorganInvariants, error: none, state: value_returning, operation: none, signature: fn(Vec<crate::QueryGraph>) -> crate::MorganInvariants },
         #[cfg(feature = "cap-fingerprints")]
         {
             semantic_id: "types.MorganFingerprintParams", item: type, owner: type_,
@@ -2536,6 +2536,7 @@ binding_contract! {
                 { name: ignore_atoms, python_type: "typing.Optional[typing.Sequence[builtins.int]]", default: "None" },
                 { name: custom_atom_invariants, python_type: "typing.Optional[typing.Sequence[builtins.int]]", default: "None" },
                 { name: custom_bond_invariants, python_type: "typing.Optional[typing.Sequence[builtins.int]]", default: "None" },
+                { name: conformer_id, python_type: "builtins.int", default: "-1" },
                 { name: invariants, python_type: "typing.Optional[MorganInvariants]", default: "None" },
             ], role: parameter,
         },
@@ -11699,6 +11700,9 @@ binding_contract! {
         { semantic_id:"Bond.id", javascript_property: getter,item:callable,owner:type_,rust:crate::Bond::id,python:"id", python_property: getter,javascript:"id",feature:"runtime",status:experimental,kind:instance,parameters:[],output:crate::BondId,error:none,state:read_only,operation:none,signature:fn(&crate::Bond)->crate::BondId, },
         { semantic_id:"Bond.begin", javascript_property: getter,item:callable,owner:type_,rust:crate::Bond::begin,python:"begin", python_property: getter,javascript:"begin",feature:"runtime",status:experimental,kind:instance,parameters:[],output:crate::AtomId,error:none,state:read_only,operation:none,signature:fn(&crate::Bond)->crate::AtomId, },
         { semantic_id:"Bond.end", javascript_property: getter,item:callable,owner:type_,rust:crate::Bond::end,python:"end", python_property: getter,javascript:"end",feature:"runtime",status:experimental,kind:instance,parameters:[],output:crate::AtomId,error:none,state:read_only,operation:none,signature:fn(&crate::Bond)->crate::AtomId, },
+        {semantic_id:"Bond.is_conjugated",javascript_property:getter,item:callable,owner:type_,rust:crate::Bond::is_conjugated,python:"is_conjugated",python_property:getter,javascript:"isConjugated",feature:"runtime",status:experimental,kind:instance,parameters:[],output:bool,error:none,state:read_only,operation:none,signature:fn(&crate::Bond)->bool,},
+        {semantic_id:"TopologyBlock.degrees",javascript_property:getter,item:callable,owner:type_,rust:crate::TopologyBlock::degrees,python:"degrees",python_property:getter,javascript:"degrees",feature:"runtime",status:experimental,kind:instance,parameters:[],output:Vec<usize>,error:crate::TopologyValidationError,state:read_only,operation:none,signature:fn(&crate::TopologyBlock)->Result<Vec<usize>,crate::TopologyValidationError>,},
+        {semantic_id:"TopologyBlock.stereo_groups",javascript_property:getter,item:callable,owner:type_,rust:crate::TopologyBlock::stereo_groups,python:"stereo_groups",python_property:getter,javascript:"stereoGroups",feature:"runtime",status:experimental,kind:instance,parameters:[],output:&[crate::StereoGroup],error:none,state:read_only,operation:none,signature:fn(&crate::TopologyBlock)->&[crate::StereoGroup],},
         { semantic_id:"Bond.order", javascript_property: getter,item:callable,owner:type_,rust:crate::Bond::order,python:"order", python_property: getter,javascript:"order",feature:"runtime",status:experimental,kind:instance,parameters:[],output:crate::BondOrder,error:none,state:read_only,operation:none,signature:fn(&crate::Bond)->crate::BondOrder, },
         { semantic_id:"Bond.order_code", javascript_property: getter,item:callable,owner:type_,rust:crate::Bond::order_code,python:"order_code", python_property: getter,javascript:"orderCode",feature:"runtime",status:experimental,kind:instance,parameters:[],output:i64,error:none,state:read_only,operation:none,signature:fn(&crate::Bond)->i64, },
         { semantic_id:"Bond.order_name", javascript_property: getter,item:callable,owner:type_,rust:crate::Bond::order_name,python:"order_name", python_property: getter,javascript:"orderName",feature:"runtime",status:experimental,kind:instance,parameters:[],output:&'static str,error:none,state:read_only,operation:none,signature:fn(&crate::Bond)->&'static str, },
@@ -13678,7 +13682,7 @@ binding_contract! {
         {
             semantic_id: "types.MsReadyFailureKind", item: type, owner: type_,
             rust: crate::MsReadyFailureKind, python: "MsReadyFailureKind", javascript: "MsReadyFailureKind",
-            feature: "cap-msready", status: native, role: error,
+            feature: "cap-msready", status: native, role: value,
         },
         #[cfg(feature = "cap-msready")]
         {
@@ -13705,7 +13709,7 @@ binding_contract! {
         {
             semantic_id: "types.MsReadyFailureEvidence", item: type, owner: type_,
             rust: crate::MsReadyFailureEvidence, python: "MsReadyFailureEvidence", javascript: "MsReadyFailureEvidence",
-            feature: "cap-msready", status: native, role: error,
+            feature: "cap-msready", status: native, role: result,
             properties: [{ name: input_link, rust: crate::MsReadyFailureEvidence::input_link, signature: for<'a> fn(&'a crate::MsReadyFailureEvidence) -> &'a crate::MsReadyInputLink }, { name: location, rust: crate::MsReadyFailureEvidence::location, signature: for<'a> fn(&'a crate::MsReadyFailureEvidence) -> &'a crate::MsReadyLocation }, { name: exclusions, rust: crate::MsReadyFailureEvidence::exclusions, signature: for<'a> fn(&'a crate::MsReadyFailureEvidence) -> &'a [crate::MsReadyExclusion] }, { name: events, rust: crate::MsReadyFailureEvidence::events, signature: for<'a> fn(&'a crate::MsReadyFailureEvidence) -> &'a [crate::MsReadyEvent] }, { name: warnings, rust: crate::MsReadyFailureEvidence::warnings, signature: for<'a> fn(&'a crate::MsReadyFailureEvidence) -> &'a [crate::MsReadyWarning] }],
         },
         #[cfg(feature = "cap-msready")]
@@ -13713,6 +13717,7 @@ binding_contract! {
             semantic_id: "types.MsReadyParams", item: type, owner: type_,
             rust: crate::MsReadyParams, python: "MsReadyParams", javascript: "MsReadyParams",
             feature: "cap-msready", status: native, role: parameter,
+            python_configuration: [{name:record_id,python_type:"typing.Optional[builtins.str]",default:"None"},{name:original_smiles,python_type:"typing.Optional[builtins.str]",default:"None"},{name:max_edits,python_type:"builtins.int",default:"1024"},{name:max_matches_per_sweep,python_type:"builtins.int",default:"4096"}],
             properties: [{ name: record_id, rust: crate::MsReadyParams::record_id, signature: for<'a> fn(&'a crate::MsReadyParams) -> Option<&'a str> }, { name: original_smiles, rust: crate::MsReadyParams::original_smiles, signature: for<'a> fn(&'a crate::MsReadyParams) -> Option<&'a str> }, { name: max_edits, rust: crate::MsReadyParams::max_edits, signature: for<'a> fn(&'a crate::MsReadyParams) -> usize }, { name: max_matches_per_sweep, rust: crate::MsReadyParams::max_matches_per_sweep, signature: for<'a> fn(&'a crate::MsReadyParams) -> usize }],
         },
         #[cfg(feature = "cap-msready")]
@@ -13867,6 +13872,7 @@ binding_contract! {
           signature: for<'a, 'b> fn(&'a str, &'b crate::MsReadyParams) -> Result<crate::MsReadyResult, crate::MsReadyFailure> },
         #[cfg(feature = "cap-msready")]
         { semantic_id: "types.MsReadyBatchParams", item: type, owner: type_, rust: crate::MsReadyBatchParams, python: "MsReadyBatchParams", javascript: "MsReadyBatchParams", feature: "cap-msready", requires: ["cap-batch"], status: native, role: parameter,
+          python_configuration: [{name:n_jobs,python_type:"typing.Optional[builtins.int]",default:"None"},{name:progress_bar,python_type:"builtins.bool",default:"False"}],
           properties: [{name: n_jobs, rust: crate::MsReadyBatchParams::n_jobs, signature: for<'a> fn(&'a crate::MsReadyBatchParams) -> Option<usize>}, {name: progress_bar, rust: crate::MsReadyBatchParams::progress_bar, signature: for<'a> fn(&'a crate::MsReadyBatchParams) -> bool}] },
         #[cfg(feature = "cap-msready")]
         { semantic_id: "types.MsReadyBatchRecord", item: type, owner: type_, rust: crate::MsReadyBatchRecord, python: "MsReadyBatchRecord", javascript: "MsReadyBatchRecord", feature: "cap-msready", requires: ["cap-batch"], status: native, role: result,
@@ -13902,6 +13908,7 @@ binding_contract! {
         { semantic_id: "types.FingerprintFamily", item: type, owner: type_, rust: crate::FingerprintFamily, python: "FingerprintFamily", javascript: "FingerprintFamily", feature: "cap-fingerprints", requires: ["cap-smiles", "cap-batch"], status: native, role: value },
         #[cfg(feature = "cap-fingerprints")]
         { semantic_id: "types.BulkSimilarityParams", item: type, owner: type_, rust: crate::BulkSimilarityParams, python: "BulkSimilarityParams", javascript: "BulkSimilarityParams", feature: "cap-fingerprints", requires: ["cap-smiles", "cap-batch"], status: native, role: parameter,
+          python_configuration: [{name:batch_size,python_type:"builtins.int",default:"256"},{name:tile_rows,python_type:"builtins.int",default:"256"},{name:tile_cols,python_type:"builtins.int",default:"1024"},{name:n_jobs,python_type:"typing.Optional[builtins.int]",default:"None"},{name:progress_bar,python_type:"builtins.bool",default:"False"}],
           properties: [{name: batch_size, rust: crate::BulkSimilarityParams::batch_size, signature: for<'a> fn(&'a crate::BulkSimilarityParams) -> usize}, {name: tile_rows, rust: crate::BulkSimilarityParams::tile_rows, signature: for<'a> fn(&'a crate::BulkSimilarityParams) -> usize}, {name: tile_cols, rust: crate::BulkSimilarityParams::tile_cols, signature: for<'a> fn(&'a crate::BulkSimilarityParams) -> usize}, {name: n_jobs, rust: crate::BulkSimilarityParams::n_jobs, signature: for<'a> fn(&'a crate::BulkSimilarityParams) -> Option<usize>}, {name: progress_bar, rust: crate::BulkSimilarityParams::progress_bar, signature: for<'a> fn(&'a crate::BulkSimilarityParams) -> bool}] },
         #[cfg(feature = "cap-fingerprints")]
         { semantic_id: "types.BulkSimilarityError", item: type, owner: type_, rust: crate::BulkSimilarityError, python: "BulkSimilarityError", javascript: "BulkSimilarityError", feature: "cap-fingerprints", requires: ["cap-smiles", "cap-batch"], status: native, role: error },

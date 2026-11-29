@@ -45,8 +45,11 @@ def test_optional_empty_roots_are_distinct_and_configuration_fields_are_assignab
     assert params.ignore_atoms is None
     assert molecule.fingerprint_morgan_with_params(params, None).on_bits == []
     assert molecule.fingerprint_morgan_with_params(ck.MorganFingerprintParams(), None).on_bits
+    assert ck.MorganFingerprintParams(conformer_id=3).conformer_id == 3
+    params.conformer_id = 7
+    assert params.conformer_id == 7
     with pytest.raises(AttributeError):
-        params.conformer_id = 7
+        setattr(params, "unsupported_morgan_mode", 7)
     roots = params.from_atoms
     with pytest.raises(AttributeError):
         roots.append(0)

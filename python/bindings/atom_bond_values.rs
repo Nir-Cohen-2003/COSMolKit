@@ -424,6 +424,11 @@ impl Bond {
         self.inner.is_aromatic()
     }
     #[getter]
+    /// Whether this bond is marked as conjugated in the stored topology.
+    fn is_conjugated(&self) -> bool {
+        self.inner.is_conjugated()
+    }
+    #[getter]
     /// Stored CIP descriptor, or None if absent; invalid stored values raise CipDescriptorError.
     fn cip_descriptor(&self) -> PyResult<Option<CipDescriptor>> {
         self.inner

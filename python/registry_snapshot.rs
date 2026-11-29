@@ -46,8 +46,18 @@ fn owner_type(path: &str) -> Option<&'static ck::BindingContractEntry> {
     candidates.next().is_none().then_some(first)
 }
 
-fn path_for(entry: &ck::BindingContractEntry) -> Result<String, String> {
-    if entry.item == ck::BindingItem::Type || entry.owner == ck::BindingOwner::Module {
+fn path_for(
+    entry: &ck::BindingContractEntry,
+    projected: &BTreeMap<String, &str>,
+) -> Result<String, String> {
+    if entry.item == ck::BindingItem::Type {
+        return Ok(projected
+            .get(&normalized_path(entry.rust_path))
+            .copied()
+            .unwrap_or(entry.python_name)
+            .to_owned());
+    }
+    if entry.owner == ck::BindingOwner::Module {
         return Ok(entry.python_name.to_owned());
     }
     let rust_path = normalized_path(entry.rust_path);
@@ -67,14 +77,57 @@ fn path_for(entry: &ck::BindingContractEntry) -> Result<String, String> {
             })
         })
         .ok_or_else(|| format!("No canonical owner type for {}", entry.semantic_id))?;
-    Ok(format!("{}.{}", owner.python_name, entry.python_name))
+    let name = projected
+        .get(&normalized_path(owner.rust_path))
+        .copied()
+        .unwrap_or(owner.python_name);
+    Ok(format!("{}.{}", name, entry.python_name))
 }
 
 fn main() -> Result<(), String> {
     if std::env::args().len() != 1 {
         return Err("Registry selection is not supported; all compiled records are checked".into());
     }
-    let records: Vec<_> = ck::BINDING_CONTRACT
+    // Derive the Python transport class and native-only sink owner from each
+    // compiler-validated callable declaration, never from an API-name list.
+    let mut projected = BTreeMap::<String, &str>::new();
+    let mut sink_types = BTreeMap::<String, &str>::new();
+    let mut transport_attributes = BTreeMap::<(&str, &str), ()>::new();
+    for callable in ck::BINDING_CONTRACT
+        .iter()
+        .filter_map(|entry| entry.callable.as_ref())
+    {
+        let Some(transport) = callable.python_output_transport else {
+            continue;
+        };
+        if !transport.none_allocates {
+            return Err("Python output transport must declare allocation for None".into());
+        }
+        let owner = owner_type(callable.output_type).ok_or_else(|| {
+            format!(
+                "No registered transport result owner {}",
+                callable.output_type
+            )
+        })?;
+        let owner_path = normalized_path(owner.rust_path);
+        if let Some(previous) = projected.insert(owner_path, transport.python_result)
+            && previous != transport.python_result
+        {
+            return Err("Conflicting Python transport result projections".into());
+        }
+        let tile = owner_type(transport.rust_tile_type).ok_or_else(|| {
+            format!(
+                "No registered transport sink owner {}",
+                transport.rust_tile_type
+            )
+        })?;
+        sink_types.insert(
+            normalized_path(tile.rust_path),
+            "native transport callback argument",
+        );
+        transport_attributes.insert((transport.python_result, transport.python_attribute), ());
+    }
+    let mut records: Vec<_> = ck::BINDING_CONTRACT
         .iter()
         .map(|entry| {
             // Only the canonical keyword contract combines explicit/short call forms.
@@ -87,18 +140,25 @@ fn main() -> Result<(), String> {
                         .find(|candidate| candidate.semantic_id == keyword.semantic_id)
                 })
                 .unwrap_or(entry);
-            let path = path_for(public_entry);
+            let path = path_for(public_entry, &projected);
+            let owner_path = if entry.item == ck::BindingItem::Type {
+                Some(normalized_path(entry.rust_path))
+            } else if entry.owner == ck::BindingOwner::Type {
+                normalized_path(entry.rust_path).rsplit_once("::").map(|(owner, _)| owner.to_owned())
+            } else { None };
+            let native_transport = owner_path.as_ref().and_then(|owner| sink_types.get(owner)).copied();
             json!({
                 "id": entry.semantic_id,
                 "path": path.as_ref().ok(), "error": path.as_ref().err(),
                 "kind": if entry.item == ck::BindingItem::Type { "class" }
                     else if entry.python_property.is_some() { "property" } else { "callable" },
                 "writable": entry.python_property == Some(ck::BindingPropertyAccess::Setter),
-                "native": entry.python_native,
+                "native": entry.python_native.or(native_transport),
                 "error_type": entry.type_role == Some(ck::BindingTypeRole::Error),
                 "parameters": entry.callable.as_ref().map(|callable|
                     callable.parameters.iter().map(|parameter| json!({
-                        "name": parameter.name,
+                        "name": callable.python_output_transport.filter(|transport| transport.rust_parameter == parameter.name)
+                            .map_or(parameter.name, |transport| transport.python_parameter),
                         "default": match parameter.default {
                             ck::BindingDefault::Required => None,
                             ck::BindingDefault::Value(value) => Some(value),
@@ -125,6 +185,9 @@ fn main() -> Result<(), String> {
             })
         })
         .collect();
+    records.extend(transport_attributes.keys().map(
+        |(owner, attribute)| json!({"path": format!("{owner}.{attribute}"), "kind": "property"}),
+    ));
     // A callable's declared error is already canonical type information. Derive
     // its direct projection, not an independently maintained error inventory.
     let mut declared_errors = BTreeMap::<String, Vec<&str>>::new();
@@ -196,8 +259,13 @@ fn main() -> Result<(), String> {
             .iter()
             .find(|entry| entry.semantic_id == owner_id);
         json!({
-            "path": owner.map(|entry| format!("{}.{}", entry.python_name, name)),
+            "path": owner.map(|entry| {
+                let owner_name = projected.get(&normalized_path(entry.rust_path))
+                    .copied().unwrap_or(entry.python_name);
+                format!("{}.{}", owner_name, name)
+            }),
             "kind": kind,
+            "native": owner.and_then(|entry| sink_types.get(&normalized_path(entry.rust_path)).copied()),
             "error": owner.is_none().then(|| format!("No canonical owner {owner_id} for {name}")),
         })
     };

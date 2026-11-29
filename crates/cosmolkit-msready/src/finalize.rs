@@ -381,11 +381,10 @@ mod finalize_tests {
             StereoGroupKind::Or,
             StereoGroupKind::And,
         ] {
-            record.topology.stereo_groups.push(StereoGroup::new(
-                kind,
-                vec![AtomId::new(1)],
-                Vec::new(),
-            ));
+            record.topology.stereo_groups.push(
+                StereoGroup::new(kind, vec![AtomId::new(1)], Vec::new())
+                    .expect("valid one-atom stereo group"),
+            );
         }
         record.topology.atoms[1].set_atom_map(Some(42));
         record.topology.atoms[1].set_mol_parity(Some(1));

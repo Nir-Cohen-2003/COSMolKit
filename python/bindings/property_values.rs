@@ -168,6 +168,28 @@ impl PropertyValue {
             .map(<[i32]>::to_vec)
             .map_err(PropertyValueError::from_rust)
     }
+    /// Read a string vector with strict UTF-8 decoding.
+    fn as_string_vector(&self, py: Python<'_>) -> PyResult<Vec<String>> {
+        self.inner
+            .as_string_vector()
+            .map_err(PropertyValueError::from_rust)?
+            .iter()
+            .map(|value| decode_source_text(py, value))
+            .collect()
+    }
+    /// Read the original bytes of every string-vector element.
+    fn as_string_vector_bytes<'py>(
+        &self,
+        py: Python<'py>,
+    ) -> PyResult<Vec<Bound<'py, pyo3::types::PyBytes>>> {
+        Ok(self
+            .inner
+            .as_string_vector_bytes()
+            .map_err(PropertyValueError::from_rust)?
+            .into_iter()
+            .map(|value| pyo3::types::PyBytes::new(py, value))
+            .collect())
+    }
     /// Read a Double value; raise PropertyValueError for a different stored variant.
     fn as_double(&self) -> PyResult<f64> {
         self.inner
@@ -192,6 +214,34 @@ pub(crate) fn decode_source_text(py: Python<'_>, text: &ck::PropertyText) -> PyR
 mod tests {
     use super::*;
     use std::error::Error;
+
+    #[test]
+    fn string_vector_preserves_invalid_and_nul_bytes_and_rejects_wrong_kind() {
+        Python::initialize();
+        Python::attach(|py| -> PyResult<()> {
+            let value = PropertyValue {
+                inner: ck::PropertyValue::StringVector(vec![
+                    ck::PropertyText::from_bytes(b"a\0b"),
+                    ck::PropertyText::from_bytes(&[0xff]),
+                ]),
+            };
+            let bytes = value.as_string_vector_bytes(py)?;
+            assert_eq!(bytes[0].as_bytes(), b"a\0b");
+            assert_eq!(bytes[1].as_bytes(), &[0xff]);
+            assert!(
+                value
+                    .as_string_vector(py)
+                    .unwrap_err()
+                    .is_instance_of::<pyo3::exceptions::PyUnicodeDecodeError>(py)
+            );
+            let wrong = PropertyValue {
+                inner: ck::PropertyValue::Int(1),
+            };
+            assert!(wrong.as_string_vector_bytes(py).is_err());
+            Ok(())
+        })
+        .unwrap();
+    }
 
     #[test]
     fn actual_missing_property_retains_record_key_and_source_absence() {

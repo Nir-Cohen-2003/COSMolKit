@@ -7,7 +7,12 @@ use pyo3::prelude::*;
 #[pyclass(module = "cosmolkit", frozen)]
 /// Read-only topology view retaining the molecule's COW storage. Requested row lists are detached copies.
 pub struct TopologyBlock {
-    owner: ck::Molecule,
+    owner: TopologyOwner,
+}
+
+enum TopologyOwner {
+    Molecule(ck::Molecule),
+    Detached(ck::TopologyBlock),
 }
 
 impl TopologyBlock {
@@ -15,11 +20,19 @@ impl TopologyBlock {
         // Molecule::clone retains its COW blocks. No topology rows are copied
         // until a caller explicitly requests owned Python row values.
         Self {
-            owner: owner.clone(),
+            owner: TopologyOwner::Molecule(owner.clone()),
+        }
+    }
+    pub(crate) fn from_detached(owner: ck::TopologyBlock) -> Self {
+        Self {
+            owner: TopologyOwner::Detached(owner),
         }
     }
     pub(crate) fn inner(&self) -> &ck::TopologyBlock {
-        self.owner.topology()
+        match &self.owner {
+            TopologyOwner::Molecule(owner) => owner.topology(),
+            TopologyOwner::Detached(owner) => owner,
+        }
     }
 }
 
@@ -50,6 +63,23 @@ impl TopologyBlock {
             .iter()
             .cloned()
             .map(|inner| Bond { inner })
+            .collect()
+    }
+    #[getter]
+    /// Number of adjacent bonds for each atom, in topology order.
+    fn degrees(&self) -> PyResult<Vec<usize>> {
+        self.inner()
+            .degrees()
+            .map_err(crate::model_errors::TopologyValidationError::from_rust)
+    }
+    #[getter]
+    /// Independent enhanced-stereo groups in stored order.
+    fn stereo_groups(&self) -> Vec<crate::stereo_groups::StereoGroup> {
+        self.inner()
+            .stereo_groups()
+            .iter()
+            .cloned()
+            .map(|inner| crate::stereo_groups::StereoGroup { inner })
             .collect()
     }
     #[getter]

@@ -376,6 +376,7 @@ dependencies = [
  "cosmolkit-core",
  "cosmolkit-descriptors",
  "cosmolkit-inchi",
+ "cosmolkit-macros",
  "cosmolkit-model",
  "cosmolkit-search",
  "cosmolkit-smiles",

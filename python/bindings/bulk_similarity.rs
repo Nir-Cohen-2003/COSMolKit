@@ -1,183 +1,122 @@
 //! Native fingerprint preparation and bounded NumPy tile transport.
-use crate::canonical_fingerprint_values::MorganFingerprintParams;
-use crate::canonical_topological::TopologicalFingerprintParams;
-use crate::canonical_values::{Fingerprint, SmilesParseParams};
+use crate::batch_fingerprint_values::TopologicalFingerprintParams;
+use crate::chemical_values::enum_value;
+use crate::extension::SmilesParseParams;
+use crate::fingerprint_batch::FingerprintBatch;
+use crate::morgan_configuration::MorganFingerprintParams;
+use crate::native::Fingerprint;
 use ::cosmolkit as ck;
 use numpy::{PyArray2, PyArrayDescrMethods, PyArrayMethods, PyUntypedArrayMethods};
+use pyo3::BoundObject;
 use pyo3::{
     exceptions::{PyTypeError, PyValueError},
     prelude::*,
     types::PyDict,
 };
-#[cfg(feature = "stubgen")]
-use pyo3_stub_gen::derive::{
-    gen_stub_pyclass, gen_stub_pyclass_enum, gen_stub_pyfunction, gen_stub_pymethods,
-};
 
-pyo3::create_exception!(cosmolkit, BulkSimilarityError, PyValueError);
-
-#[cfg_attr(feature = "stubgen", gen_stub_pyclass_enum)]
-#[pyclass(module = "cosmolkit", frozen, eq, eq_int, skip_from_py_object)]
-#[derive(Clone, Copy, PartialEq)]
-pub(crate) enum FingerprintFamily {
-    Morgan,
-    Topological,
-}
-impl From<ck::FingerprintFamily> for FingerprintFamily {
-    fn from(value: ck::FingerprintFamily) -> Self {
-        match value {
-            ck::FingerprintFamily::Morgan => Self::Morgan,
-            ck::FingerprintFamily::Topological => Self::Topological,
-        }
+struct Float32Output<'py>(Bound<'py, PyAny>);
+impl<'a, 'py> FromPyObject<'a, 'py> for Float32Output<'py> {
+    type Error = PyErr;
+    const INPUT_TYPE: pyo3::inspect::PyStaticExpr = pyo3::type_hint_identifier!("numpy", "ndarray");
+    fn extract(value: Borrowed<'a, 'py, PyAny>) -> PyResult<Self> {
+        Ok(Self(value.to_owned().into_bound()))
     }
 }
-#[cfg_attr(feature = "stubgen", gen_stub_pyclass_enum)]
-#[pyclass(module = "cosmolkit", frozen, eq, eq_int, skip_from_py_object)]
-#[derive(Clone, Copy, PartialEq)]
-pub(crate) enum FingerprintInputStage {
+
+enum_value!(FingerprintFamily, {
+    Morgan,
+    Topological,
+});
+enum_value!(FingerprintInputStage, {
     Parse,
     Fingerprint,
     MissingFingerprint,
-}
-impl From<ck::FingerprintInputStage> for FingerprintInputStage {
-    fn from(value: ck::FingerprintInputStage) -> Self {
-        match value {
-            ck::FingerprintInputStage::Parse => Self::Parse,
-            ck::FingerprintInputStage::Fingerprint => Self::Fingerprint,
-            ck::FingerprintInputStage::MissingFingerprint => Self::MissingFingerprint,
-        }
-    }
-}
-#[cfg_attr(feature = "stubgen", gen_stub_pyclass_enum)]
-#[pyclass(module = "cosmolkit", frozen, eq, eq_int, skip_from_py_object)]
-#[derive(Clone, Copy, PartialEq)]
-pub(crate) enum FingerprintBatchOrigin {
+});
+enum_value!(FingerprintBatchOrigin, {
     Generated,
     CallerDeclared,
-}
-impl From<ck::FingerprintBatchOrigin> for FingerprintBatchOrigin {
-    fn from(value: ck::FingerprintBatchOrigin) -> Self {
-        match value {
-            ck::FingerprintBatchOrigin::Generated => Self::Generated,
-            ck::FingerprintBatchOrigin::CallerDeclared => Self::CallerDeclared,
-        }
-    }
-}
+});
 
-#[cfg_attr(feature = "stubgen", gen_stub_pyclass)]
+crate::configuration::type_projection! {
 #[pyclass(module = "cosmolkit", frozen)]
-pub(crate) struct FingerprintConfig {
+/// Explicit Morgan or topological fingerprint configuration.
+pub struct FingerprintConfig {
     inner: ck::FingerprintConfig,
 }
-#[cfg_attr(feature = "stubgen", gen_stub_pymethods)]
+}
 #[pymethods]
 impl FingerprintConfig {
     #[staticmethod]
-    fn morgan(params: &MorganFingerprintParams) -> Self {
-        Self {
-            inner: ck::FingerprintConfig::morgan(params.inner.clone()),
-        }
+    /// Create a configuration from Morgan fingerprint parameters.
+    fn morgan(py: Python<'_>, params: &MorganFingerprintParams) -> PyResult<Self> {
+        Ok(Self {
+            inner: ck::FingerprintConfig::morgan(params.to_rust(py)?),
+        })
     }
     #[staticmethod]
-    fn topological(params: &TopologicalFingerprintParams) -> Self {
-        Self {
-            inner: ck::FingerprintConfig::topological(params.inner.clone()),
-        }
+    /// Create a configuration from topological fingerprint parameters.
+    fn topological(py: Python<'_>, params: &TopologicalFingerprintParams) -> PyResult<Self> {
+        Ok(Self {
+            inner: ck::FingerprintConfig::topological(params.to_rust(py)?),
+        })
     }
     #[getter]
+    /// Fingerprint algorithm family.
     fn family(&self) -> FingerprintFamily {
         self.inner.family().into()
     }
 }
 
-#[cfg_attr(feature = "stubgen", gen_stub_pyclass)]
-#[pyclass(module = "cosmolkit", frozen)]
-pub(crate) struct BulkSimilarityParams {
-    inner: ck::BulkSimilarityParams,
-}
-#[cfg_attr(feature = "stubgen", gen_stub_pymethods)]
-#[pymethods]
-impl BulkSimilarityParams {
-    #[new]
-    #[pyo3(signature = (*, batch_size=256, tile_rows=256, tile_cols=1024, n_jobs=None, progress_bar=false))]
-    fn new(
-        batch_size: usize,
-        tile_rows: usize,
-        tile_cols: usize,
-        n_jobs: Option<usize>,
-        progress_bar: bool,
-    ) -> Self {
-        Self {
-            inner: ck::BulkSimilarityParams {
-                batch_size,
-                tile_rows,
-                tile_cols,
-                n_jobs,
-                progress_bar,
-            },
-        }
-    }
-    #[getter]
-    fn batch_size(&self) -> usize {
-        self.inner.batch_size
-    }
-    #[getter]
-    fn tile_rows(&self) -> usize {
-        self.inner.tile_rows
-    }
-    #[getter]
-    fn tile_cols(&self) -> usize {
-        self.inner.tile_cols
-    }
-    #[getter]
-    fn n_jobs(&self) -> Option<usize> {
-        self.inner.n_jobs
-    }
-    #[getter]
-    fn progress_bar(&self) -> bool {
-        self.inner.progress_bar
-    }
-}
+ck::project_configuration!(ck::BulkSimilarityParams);
 
-#[cfg_attr(feature = "stubgen", gen_stub_pyclass)]
+crate::configuration::type_projection! {
 #[pyclass(module = "cosmolkit", frozen)]
-pub(crate) struct FingerprintInputFailure {
+/// Indexed failure while preparing an input fingerprint.
+pub struct FingerprintInputFailure {
     inner: ck::FingerprintInputFailure,
 }
-#[cfg_attr(feature = "stubgen", gen_stub_pymethods)]
-#[cfg_attr(not(feature = "stubgen"), pyo3_stub_gen_derive::remove_gen_stub)]
+}
 #[pymethods]
 impl FingerprintInputFailure {
     #[getter]
+    /// Zero-based index of the input record.
     fn index(&self) -> usize {
         self.inner.index()
     }
     #[getter]
+    /// Stage where the event or failure occurred.
     fn stage(&self) -> FingerprintInputStage {
         self.inner.stage().into()
     }
     #[getter]
+    /// Original input text when available.
     fn input(&self) -> Option<String> {
         self.inner.input().map(str::to_owned)
     }
     #[getter]
+    /// Fingerprint algorithm family.
     fn family(&self) -> FingerprintFamily {
         self.inner.family().into()
     }
     #[getter]
-    #[gen_stub(override_return_type(
-        type_repr = "SmilesError | MorganReadError | TopologicalFingerprintError | None"
-    ))]
+    #[doc = r#"{"role":"return_type","type":"SmilesError | MorganReadError | TopologicalFingerprintError | None"}"#]
+    /// Typed native cause of the preparation failure, when present.
     fn cause(&self, py: Python<'_>) -> Option<Py<PyAny>> {
         let error = match self.inner.cause() {
             ck::FingerprintInputCause::Parse(error) => {
-                crate::canonical_values::smiles_pyerr(py, error.as_ref())
+                crate::operation_errors::SmilesError::from_ref(
+                    crate::io_source_errors::ErrorRef::new(error.clone()),
+                )
             }
             ck::FingerprintInputCause::Morgan(error) => {
-                crate::canonical_values::morgan_pyerr(py, error.as_ref())
+                crate::morgan_errors::MorganReadError::from_ref(
+                    crate::io_source_errors::ErrorRef::new(error.clone()),
+                )
             }
             ck::FingerprintInputCause::Topological(error) => {
-                crate::canonical_topological::topological_pyerr(py, error.as_ref())
+                crate::topological_fingerprint_errors::TopologicalFingerprintError::from_ref(
+                    crate::io_source_errors::ErrorRef::new(error.clone()),
+                )
             }
             ck::FingerprintInputCause::MissingFingerprint => return None,
         };
@@ -194,78 +133,84 @@ fn json_object(py: Python<'_>, value: &serde_json::Value) -> PyResult<Py<PyAny>>
         .call1((text,))?
         .unbind())
 }
-#[cfg_attr(feature = "stubgen", gen_stub_pyclass)]
+crate::configuration::type_projection! {
 #[pyclass(module = "cosmolkit", frozen)]
-pub(crate) struct FingerprintBatchMetadata {
+/// Preparation provenance and actual fingerprint widths.
+pub struct FingerprintBatchMetadata {
     inner: ck::FingerprintBatchMetadata,
 }
-#[cfg_attr(feature = "stubgen", gen_stub_pymethods)]
-#[cfg_attr(not(feature = "stubgen"), pyo3_stub_gen_derive::remove_gen_stub)]
+}
 #[pymethods]
 impl FingerprintBatchMetadata {
     #[getter]
+    /// Fingerprint algorithm family.
     fn family(&self) -> FingerprintFamily {
         self.inner.family().into()
     }
     #[getter]
-    fn parser(&self) -> Option<SmilesParseParams> {
+    /// SMILES parser configuration, if the batch was parsed.
+    fn parser(&self, py: Python<'_>) -> PyResult<Option<SmilesParseParams>> {
         self.inner
             .parser()
             .cloned()
-            .map(|inner| SmilesParseParams { inner })
+            .map(|inner| SmilesParseParams::from_rust(py, inner))
+            .transpose()
     }
     #[getter]
+    /// Origin or declared provenance associated with this value.
     fn origin(&self) -> FingerprintBatchOrigin {
         self.inner.origin().into()
     }
     #[getter]
+    /// Fingerprint widths in batch order; missing rows are None.
     fn actual_widths(&self) -> Vec<Option<u32>> {
         self.inner.actual_widths().to_vec()
     }
     #[getter]
-    #[gen_stub(override_return_type(type_repr="dict[str, typing.Any]", imports=("typing")))]
+    #[doc = r#"{"role":"return_type","type":"dict[str, object]"}"#]
+    /// JSON-compatible fingerprint configuration and provenance.
     fn configuration(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
         json_object(py, self.inner.configuration())
     }
-    #[gen_stub(override_return_type(type_repr="dict[str, typing.Any]", imports=("typing")))]
+
+    #[doc = r#"{"role":"return_type","type":"dict[str, object]"}"#]
+    /// Return the complete JSON-compatible preparation metadata.
     fn to_dict(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
         json_object(py, &self.inner.to_dict())
     }
 }
 
-#[cfg_attr(feature = "stubgen", gen_stub_pyclass)]
-#[pyclass(module = "cosmolkit", frozen)]
-pub(crate) struct FingerprintBatch {
-    inner: ck::FingerprintBatch,
-}
-#[cfg_attr(feature = "stubgen", gen_stub_pymethods)]
-#[cfg_attr(not(feature = "stubgen"), pyo3_stub_gen_derive::remove_gen_stub)]
 #[pymethods]
 impl FingerprintBatch {
     #[staticmethod]
     #[pyo3(signature=(smiles, *, config, parse_params=None, execution=None))]
+    /// Prepare ordered fingerprints from SMILES and retain input failures.
     fn from_smiles(
         py: Python<'_>,
-        #[gen_stub(override_type(type_repr="typing.Sequence[str]", imports=("typing")))]
+
         smiles: Vec<String>,
         config: &FingerprintConfig,
         parse_params: Option<&SmilesParseParams>,
         execution: Option<&BulkSimilarityParams>,
     ) -> PyResult<Self> {
-        let parser =
-            parse_params.map_or_else(ck::SmilesParseParams::default, |value| value.inner.clone());
-        let execution = execution.map_or_else(ck::BulkSimilarityParams::default, |value| {
-            value.inner.clone()
-        });
+        let parser = parse_params
+            .map(|value| value.to_rust(py))
+            .transpose()?
+            .unwrap_or_default();
+        let execution = execution
+            .map(|value| value.to_rust(py))
+            .transpose()?
+            .unwrap_or_default();
         py.detach(|| ck::FingerprintBatch::from_smiles(&smiles, &config.inner, &parser, &execution))
-            .map(|inner| Self { inner })
+            .map(Self::from)
             .map_err(|error| bulk_pyerr(py, error))
     }
     #[staticmethod]
     #[pyo3(signature=(fingerprints, *, config))]
+    /// Prepare ordered optional fingerprints with caller-declared configuration.
     fn from_fingerprints(
         py: Python<'_>,
-        #[gen_stub(override_type(type_repr="typing.Sequence[Fingerprint | None]", imports=("typing")))]
+
         fingerprints: Vec<Option<Py<Fingerprint>>>,
         config: &FingerprintConfig,
     ) -> PyResult<Self> {
@@ -274,10 +219,11 @@ impl FingerprintBatch {
             .map(|value| value.as_ref().map(|value| value.borrow(py).inner.clone()))
             .collect::<Vec<_>>();
         ck::FingerprintBatch::from_fingerprints(&values, &config.inner)
-            .map(|inner| Self { inner })
+            .map(Self::from)
             .map_err(|error| bulk_pyerr(py, error))
     }
     #[getter]
+    /// Detached optional fingerprints in batch order.
     fn fingerprints(&self) -> Vec<Option<Fingerprint>> {
         self.inner
             .fingerprints()
@@ -286,10 +232,12 @@ impl FingerprintBatch {
             .collect()
     }
     #[getter]
+    /// True for each successful input or valid fingerprint.
     fn valid_mask(&self) -> Vec<bool> {
         self.inner.valid_mask()
     }
     #[getter]
+    /// Indexed failures encountered during preparation.
     fn errors(&self) -> Vec<FingerprintInputFailure> {
         self.inner
             .errors()
@@ -299,44 +247,53 @@ impl FingerprintBatch {
             .collect()
     }
     #[getter]
-    fn metadata(&self) -> FingerprintBatchMetadata {
-        FingerprintBatchMetadata {
-            inner: self.inner.metadata().clone(),
-        }
-    }
-    fn __len__(&self) -> usize {
-        self.inner.len()
+    /// Preparation metadata, or None for an unprepared batch.
+    fn metadata(&self) -> Option<FingerprintBatchMetadata> {
+        self.inner
+            .metadata()
+            .cloned()
+            .map(|inner| FingerprintBatchMetadata { inner })
     }
 }
 
-#[cfg_attr(feature = "stubgen", gen_stub_pyclass)]
 #[pyclass(module = "cosmolkit", frozen)]
-pub(crate) struct BulkSimilarityResult {
+/// Rectangular similarity scores with masks, errors and execution metadata.
+pub struct BulkSimilarityResult {
     scores: Py<PyAny>,
     summary: ck::BulkSimilaritySummary,
 }
-#[cfg_attr(feature = "stubgen", gen_stub_pymethods)]
-#[cfg_attr(not(feature = "stubgen"), pyo3_stub_gen_derive::remove_gen_stub)]
 #[pymethods]
 impl BulkSimilarityResult {
+    fn __repr__(&self) -> String {
+        format!(
+            "BulkSimilarityResult(shape={:?}, completed_tiles={})",
+            self.summary.shape(),
+            self.summary.completed_tiles()
+        )
+    }
     #[getter]
-    #[gen_stub(override_return_type(type_repr="numpy.ndarray", imports=("numpy")))]
+    #[doc = r#"{"role":"return_type","imports":["numpy"],"type":"numpy.ndarray[tuple[int, int], numpy.dtype[numpy.float32]]"}"#]
+    /// Float32 matrix of pairwise similarities.
     fn scores(&self, py: Python<'_>) -> Py<PyAny> {
         self.scores.clone_ref(py)
     }
     #[getter]
+    /// Number of rows and columns in the score matrix.
     fn shape(&self) -> (usize, usize) {
         self.summary.shape()
     }
     #[getter]
+    /// Validity mask for the left input.
     fn row_mask(&self) -> Vec<bool> {
         self.summary.row_mask().to_vec()
     }
     #[getter]
+    /// Validity mask for the right input.
     fn column_mask(&self) -> Vec<bool> {
         self.summary.column_mask().to_vec()
     }
     #[getter]
+    /// Indexed left-input preparation failures.
     fn left_errors(&self) -> Vec<FingerprintInputFailure> {
         self.summary
             .left_errors()
@@ -346,6 +303,7 @@ impl BulkSimilarityResult {
             .collect()
     }
     #[getter]
+    /// Indexed right-input preparation failures.
     fn right_errors(&self) -> Vec<FingerprintInputFailure> {
         self.summary
             .right_errors()
@@ -355,44 +313,51 @@ impl BulkSimilarityResult {
             .collect()
     }
     #[getter]
+    /// Preparation provenance for the left batch.
     fn left_metadata(&self) -> FingerprintBatchMetadata {
         FingerprintBatchMetadata {
             inner: self.summary.left_metadata().clone(),
         }
     }
     #[getter]
+    /// Preparation provenance for the right batch.
     fn right_metadata(&self) -> FingerprintBatchMetadata {
         FingerprintBatchMetadata {
             inner: self.summary.right_metadata().clone(),
         }
     }
     #[getter]
-    fn execution(&self) -> BulkSimilarityParams {
-        BulkSimilarityParams {
-            inner: self.summary.execution().clone(),
-        }
+    /// Effective execution parameters for this calculation.
+    fn execution(&self, py: Python<'_>) -> PyResult<BulkSimilarityParams> {
+        BulkSimilarityParams::from_rust(py, self.summary.execution().clone())
     }
     #[getter]
+    /// Number of native workers used.
     fn effective_n_jobs(&self) -> usize {
         self.summary.effective_n_jobs()
     }
     #[getter]
+    /// Common fingerprint width, if any valid fingerprints exist.
     fn effective_width(&self) -> Option<u32> {
         self.summary.effective_width()
     }
     #[getter]
+    /// Number of tiles committed to the output.
     fn completed_tiles(&self) -> usize {
         self.summary.completed_tiles()
     }
     #[getter]
+    /// Element type of the score matrix.
     fn dtype(&self) -> &'static str {
         self.summary.dtype()
     }
     #[getter]
+    /// Storage layout of the score matrix.
     fn layout(&self) -> &'static str {
         self.summary.layout()
     }
     #[getter]
+    /// Representation used for invalid rows and columns.
     fn invalid_value(&self) -> &'static str {
         self.summary.invalid_value()
     }
@@ -406,6 +371,7 @@ fn bulk_error_kind(source: &ck::BulkSimilarityError) -> &'static str {
         E::TopologicalConfig(_) => "topological_config",
         E::Execution(_) => "execution",
         E::IncompatibleConfigurations => "incompatible_configurations",
+        E::MissingConfiguration { .. } => "missing_configuration",
         E::IncompatibleWidths { .. } => "incompatible_widths",
         E::SizeOverflow => "size_overflow",
         E::Allocation => "allocation",
@@ -415,47 +381,83 @@ fn bulk_error_kind(source: &ck::BulkSimilarityError) -> &'static str {
     }
 }
 
-fn bulk_pyerr(py: Python<'_>, source: ck::BulkSimilarityError) -> PyErr {
-    use ck::BulkSimilarityError as E;
-    let err = BulkSimilarityError::new_err(source.to_string());
-    let result = (|| -> PyResult<()> {
-        let value = err.value(py);
-        value.setattr("domain", "bulk_similarity")?;
-        let kind = bulk_error_kind(&source);
-        value.setattr("kind", kind)?;
-        match &source {
-            E::InvalidParameter { name } => value.setattr("parameter", name)?,
-            E::IncompatibleWidths {
-                side,
-                index,
-                expected,
-                actual,
-            } => {
-                value.setattr("side", side)?;
-                value.setattr("index", index)?;
-                value.setattr("expected", expected)?;
-                value.setattr("actual", actual)?;
-            }
-            E::OutputAborted { completed_tiles }
-            | E::OutputFailure {
-                completed_tiles, ..
-            } => value.setattr("completed_tiles", completed_tiles)?,
-            _ => {}
-        }
-        Ok(())
-    })();
-    if let Err(error) = result {
-        return error;
+type BulkErrorSource = crate::error_framework::Source<
+    crate::error_framework::ErrorObject<crate::morgan_errors::MorganReadError>,
+    crate::error_framework::Source<
+        crate::error_framework::ErrorObject<
+            crate::topological_fingerprint_errors::TopologicalFingerprintError,
+        >,
+        crate::error_framework::Source<
+            crate::error_framework::ErrorObject<crate::batch_errors::BatchValidationError>,
+            crate::error_framework::Source<
+                crate::error_framework::ErrorObject<crate::errors::FingerprintError>,
+                crate::error_framework::ErrorObject<BulkSimilarityError>,
+            >,
+        >,
+    >,
+>;
+crate::error_framework::error_projection! {record
+#[doc = r#"{"role":"error_record"}"#]
+pub struct BulkSimilarityError { inner: crate::retained_error::RetainedError<ck::BulkSimilarityError> }
+}
+crate::error_framework::error_projection! {methods impl BulkSimilarityError {
+    /// Native subsystem that reported this failure.
+    #[getter] fn domain(&self) -> &'static str { "bulk_similarity" }
+    /// Native category of this event, failure or disposition.
+    #[getter] fn kind(&self) -> &'static str { bulk_error_kind(self.inner.as_ref()) }
+    /// Name of the invalid parameter, when applicable.
+    #[getter] fn parameter(&self) -> Option<&'static str> { match self.inner.as_ref() { ck::BulkSimilarityError::InvalidParameter { name } => Some(name), _ => None } }
+    /// Input side associated with a configuration or width error.
+    #[getter] fn side(&self) -> Option<&'static str> { match self.inner.as_ref() { ck::BulkSimilarityError::IncompatibleWidths { side, .. } | ck::BulkSimilarityError::MissingConfiguration { side } => Some(side), _ => None } }
+    /// Zero-based index of the input record.
+    #[getter] fn index(&self) -> Option<usize> { match self.inner.as_ref() { ck::BulkSimilarityError::IncompatibleWidths { index, .. } => Some(*index), _ => None } }
+    /// Expected fingerprint width when widths differ.
+    #[getter] fn expected(&self) -> Option<u32> { match self.inner.as_ref() { ck::BulkSimilarityError::IncompatibleWidths { expected, .. } => Some(*expected), _ => None } }
+    /// Actual fingerprint width when widths differ.
+    #[getter] fn actual(&self) -> Option<u32> { match self.inner.as_ref() { ck::BulkSimilarityError::IncompatibleWidths { actual, .. } => Some(*actual), _ => None } }
+    /// Number of tiles committed to the output.
+    #[getter] fn completed_tiles(&self) -> Option<usize> { match self.inner.as_ref() { ck::BulkSimilarityError::OutputAborted { completed_tiles } | ck::BulkSimilarityError::OutputFailure { completed_tiles, .. } => Some(*completed_tiles), _ => None } }
+    #[staticmethod]
+    #[doc = r#"{"role":"error_source"}"#]
+    /// Underlying native failure, identical to the exception cause when present.
+    fn source<'py>(slf: Bound<'py, pyo3::exceptions::PyBaseException>) -> PyResult<Option<BulkErrorSource>> {
+        slf.getattr("__cause__")?.extract()
     }
-    use std::error::Error;
-    let cause = match source {
-        E::OutputFailure { source, .. } => Some(bulk_pyerr(py, *source)),
-        other => other
-            .source()
-            .map(|cause| crate::canonical_values::source_pyerr(py, cause)),
-    };
-    err.set_cause(py, cause);
-    err
+    fn __str__(&self) -> String { self.inner.to_string() }
+}}
+fn bulk_pyerr(py: Python<'_>, source: ck::BulkSimilarityError) -> PyErr {
+    bulk_pyerr_ref(
+        py,
+        crate::io_source_errors::ErrorRef::new(std::sync::Arc::new(source)),
+    )
+}
+fn bulk_pyerr_ref(py: Python<'_>, node: crate::io_source_errors::ErrorRef) -> PyErr {
+    let inner =
+        crate::retained_error::RetainedError::<ck::BulkSimilarityError>::from_ref(node.clone());
+    let cause = node.source().map(|source| match inner.as_ref() {
+        ck::BulkSimilarityError::MorganConfig(_) => {
+            crate::morgan_errors::MorganReadError::from_ref(source)
+        }
+        ck::BulkSimilarityError::TopologicalConfig(_) => {
+            crate::topological_fingerprint_errors::TopologicalFingerprintError::from_ref(source)
+        }
+        ck::BulkSimilarityError::Execution(value) => {
+            crate::batch_errors::BatchValidationError::from_rust(value.clone())
+        }
+        ck::BulkSimilarityError::Fingerprint(value) => {
+            crate::errors::FingerprintError::from_rust(value.clone())
+        }
+        ck::BulkSimilarityError::OutputFailure { .. } => bulk_pyerr_ref(py, source),
+        _ => unreachable!(),
+    });
+    match Py::new(py, BulkSimilarityError { inner }) {
+        Ok(value) => {
+            let error = crate::error_framework::from_payload(value);
+            error.set_cause(py, cause);
+            error
+        }
+        Err(error) => error,
+    }
 }
 
 fn validate_output<'py>(
@@ -600,24 +602,23 @@ fn finish_output(
     }
 }
 
-#[cfg_attr(feature = "stubgen", gen_stub_pyfunction)]
-#[cfg_attr(not(feature = "stubgen"), pyo3_stub_gen_derive::remove_gen_stub)]
 #[pyfunction]
 #[pyo3(signature=(left, right, *, params=None, out=None))]
-fn cross_similarity(
+/// Calculate a rectangular similarity matrix from prepared batches.
+pub fn cross_similarity(
     py: Python<'_>,
     left: &FingerprintBatch,
     right: &FingerprintBatch,
     params: Option<&BulkSimilarityParams>,
-    #[gen_stub(override_type(type_repr="numpy.ndarray | None", imports=("numpy")))] out: Option<
-        &Bound<'_, PyAny>,
-    >,
+
+    out: Option<Float32Output<'_>>,
 ) -> PyResult<BulkSimilarityResult> {
     let shape = (left.inner.len(), right.inner.len());
-    let owner = destination(py, out, shape)?;
-    let params = params.map_or_else(ck::BulkSimilarityParams::default, |value| {
-        value.inner.clone()
-    });
+    let owner = destination(py, out.as_ref().map(|value| &value.0), shape)?;
+    let params = params
+        .map(|value| value.to_rust(py))
+        .transpose()?
+        .unwrap_or_default();
     let (result, sink_error) = py.detach(|| {
         let mut sink_error = None;
         let mut sink = |tile: &ck::SimilarityTile| match Python::attach(|py| {
@@ -635,30 +636,31 @@ fn cross_similarity(
     finish_output(py, owner, result, sink_error)
 }
 
-#[cfg_attr(feature = "stubgen", gen_stub_pyfunction)]
-#[cfg_attr(not(feature = "stubgen"), pyo3_stub_gen_derive::remove_gen_stub)]
 #[pyfunction]
 #[pyo3(signature=(left_smiles, right_smiles, *, config, parse_params=None, params=None, out=None))]
-fn cross_similarity_smiles(
+/// Prepare SMILES inputs and calculate their rectangular similarity matrix.
+pub fn cross_similarity_smiles(
     py: Python<'_>,
-    #[gen_stub(override_type(type_repr="typing.Sequence[str]", imports=("typing")))]
+
     left_smiles: Vec<String>,
-    #[gen_stub(override_type(type_repr="typing.Sequence[str]", imports=("typing")))]
+
     right_smiles: Vec<String>,
     config: &FingerprintConfig,
     parse_params: Option<&SmilesParseParams>,
     params: Option<&BulkSimilarityParams>,
-    #[gen_stub(override_type(type_repr="numpy.ndarray | None", imports=("numpy")))] out: Option<
-        &Bound<'_, PyAny>,
-    >,
+
+    out: Option<Float32Output<'_>>,
 ) -> PyResult<BulkSimilarityResult> {
     let shape = (left_smiles.len(), right_smiles.len());
-    let owner = destination(py, out, shape)?;
-    let parser =
-        parse_params.map_or_else(ck::SmilesParseParams::default, |value| value.inner.clone());
-    let params = params.map_or_else(ck::BulkSimilarityParams::default, |value| {
-        value.inner.clone()
-    });
+    let owner = destination(py, out.as_ref().map(|value| &value.0), shape)?;
+    let parser = parse_params
+        .map(|value| value.to_rust(py))
+        .transpose()?
+        .unwrap_or_default();
+    let params = params
+        .map(|value| value.to_rust(py))
+        .transpose()?
+        .unwrap_or_default();
     let (result, sink_error) = py.detach(|| {
         let mut sink_error = None;
         let mut sink = |tile: &ck::SimilarityTile| match Python::attach(|py| {
@@ -683,26 +685,7 @@ fn cross_similarity_smiles(
     finish_output(py, owner, result, sink_error)
 }
 
-pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
-    module.add(
-        "BulkSimilarityError",
-        module.py().get_type::<BulkSimilarityError>(),
-    )?;
-    module.add_class::<FingerprintFamily>()?;
-    module.add_class::<FingerprintInputStage>()?;
-    module.add_class::<FingerprintBatchOrigin>()?;
-    module.add_class::<FingerprintConfig>()?;
-    module.add_class::<BulkSimilarityParams>()?;
-    module.add_class::<FingerprintInputFailure>()?;
-    module.add_class::<FingerprintBatchMetadata>()?;
-    module.add_class::<FingerprintBatch>()?;
-    module.add_class::<BulkSimilarityResult>()?;
-    module.add_function(wrap_pyfunction!(cross_similarity, module)?)?;
-    module.add_function(wrap_pyfunction!(cross_similarity_smiles, module)?)?;
-    Ok(())
-}
-
-#[cfg(all(test, feature = "python-embed-tests"))]
+#[cfg(test)]
 mod output_transport_tests {
     use super::*;
     use pyo3::exceptions::PyKeyboardInterrupt;

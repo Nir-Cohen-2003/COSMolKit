@@ -1,18 +1,18 @@
 //! Immutable snapshots of canonical topology mappings.
 use ::cosmolkit as ck;
 use pyo3::prelude::*;
-#[cfg(feature = "stubgen")]
-use pyo3_stub_gen::derive::{gen_stub_pyclass, gen_stub_pymethods};
 
-#[cfg_attr(feature = "stubgen", gen_stub_pyclass)]
+crate::configuration::type_projection! {
 #[pyclass(module = "cosmolkit", frozen)]
-pub(crate) struct AtomMapping {
+/// Mapping between input and output atom indices.
+pub struct AtomMapping {
     pub(crate) inner: ck::AtomMapping,
 }
-#[cfg_attr(feature = "stubgen", gen_stub_pymethods)]
+}
 #[pymethods]
 impl AtomMapping {
     #[getter]
+    /// Input index to output index, with None for removed entries.
     fn old_to_new(&self) -> Vec<Option<usize>> {
         self.inner
             .old_to_new()
@@ -21,6 +21,7 @@ impl AtomMapping {
             .collect()
     }
     #[getter]
+    /// Output index to input index, with None for new entries.
     fn new_to_old(&self) -> Vec<Option<usize>> {
         self.inner
             .new_to_old()
@@ -30,15 +31,17 @@ impl AtomMapping {
     }
 }
 
-#[cfg_attr(feature = "stubgen", gen_stub_pyclass)]
+crate::configuration::type_projection! {
 #[pyclass(module = "cosmolkit", frozen)]
-pub(crate) struct BondMapping {
+/// Mapping between input and output bond indices.
+pub struct BondMapping {
     pub(crate) inner: ck::BondMapping,
 }
-#[cfg_attr(feature = "stubgen", gen_stub_pymethods)]
+}
 #[pymethods]
 impl BondMapping {
     #[getter]
+    /// Input index to output index, with None for removed entries.
     fn old_to_new(&self) -> Vec<Option<usize>> {
         self.inner
             .old_to_new()
@@ -47,6 +50,7 @@ impl BondMapping {
             .collect()
     }
     #[getter]
+    /// Output index to input index, with None for new entries.
     fn new_to_old(&self) -> Vec<Option<usize>> {
         self.inner
             .new_to_old()
@@ -56,31 +60,27 @@ impl BondMapping {
     }
 }
 
-#[cfg_attr(feature = "stubgen", gen_stub_pyclass)]
+crate::configuration::type_projection! {
 #[pyclass(module = "cosmolkit", frozen)]
-pub(crate) struct TopologyMapping {
+/// Atom and bond index mappings for a topology transformation.
+pub struct TopologyMapping {
     pub(crate) inner: ck::TopologyMapping,
 }
-#[cfg_attr(feature = "stubgen", gen_stub_pymethods)]
+}
 #[pymethods]
 impl TopologyMapping {
     #[getter]
+    /// Atom index mapping.
     fn atoms(&self) -> AtomMapping {
         AtomMapping {
             inner: self.inner.atoms.clone(),
         }
     }
     #[getter]
+    /// Bond index mapping.
     fn bonds(&self) -> BondMapping {
         BondMapping {
             inner: self.inner.bonds.clone(),
         }
     }
-}
-
-pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
-    module.add_class::<AtomMapping>()?;
-    module.add_class::<BondMapping>()?;
-    module.add_class::<TopologyMapping>()?;
-    Ok(())
 }

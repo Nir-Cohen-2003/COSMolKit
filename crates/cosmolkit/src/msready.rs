@@ -47,9 +47,12 @@ pub enum MsReadyBatchInputParams {
 }
 
 #[cfg(feature = "cap-batch")]
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+/// Execution options for an MSReady batch.
+#[derive(Clone, Debug, Default, PartialEq, Eq, cosmolkit_macros::Configuration)]
 pub struct MsReadyBatchParams {
+    /// Optional worker count; None uses the ambient pool.
     pub n_jobs: Option<usize>,
+    /// Display progress while processing inputs.
     pub progress_bar: bool,
 }
 
@@ -116,9 +119,9 @@ pub fn msready_from_smiles_list(
             ));
         }
     }
-    let records = cosmolkit_batch::run_indexed(
+    let executor = cosmolkit_batch::IndexedExecutor::new(execution.n_jobs)?;
+    let records = executor.run_indexed(
         smiles.len(),
-        execution.n_jobs,
         Some(execution.progress_bar),
         "MSReady",
         |index| {
@@ -139,7 +142,7 @@ pub fn msready_from_smiles_list(
                 },
             }
         },
-    )?;
+    );
     let valid_mask = records
         .iter()
         .map(|record| record.result.is_some())

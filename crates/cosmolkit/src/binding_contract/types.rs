@@ -89,6 +89,8 @@ pub enum BindingPythonOutputTransportKind {
 pub struct BindingPythonOutputTransport {
     pub kind: BindingPythonOutputTransportKind,
     pub rust_parameter: &'static str,
+    /// Registered native tile type derived from the validated callback signature.
+    pub rust_tile_type: &'static str,
     pub python_parameter: &'static str,
     pub python_result: &'static str,
     pub python_attribute: &'static str,

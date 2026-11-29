@@ -20,12 +20,21 @@ def main():
     output.mkdir(parents=True, exist_ok=True)
 
     print("Build Rust extension", flush=True)
-    result = subprocess.run([
-        "cargo", "build", "--locked", "--manifest-path", str(HERE / "Cargo.toml"),
-        "--target-dir", str(ROOT / "target/typed_facade_projection"),
-        "--features", "extension", "--message-format=json",
-    ], cwd=ROOT, env={**os.environ, "PYO3_PYTHON": sys.executable},
-        text=True, stdout=subprocess.PIPE, check=True)
+    try:
+        result = subprocess.run([
+            "cargo", "build", "--locked", "--manifest-path", str(HERE / "Cargo.toml"),
+            "--target-dir", str(ROOT / "target/typed_facade_projection"),
+            "--features", "extension", "--message-format=json",
+        ], cwd=ROOT, env={**os.environ, "PYO3_PYTHON": sys.executable},
+            text=True, stdout=subprocess.PIPE, check=True)
+    except subprocess.CalledProcessError as error:
+        for line in (error.stdout or "").splitlines():
+            item = json.loads(line)
+            if item.get("reason") == "compiler-message":
+                rendered = item.get("message", {}).get("rendered")
+                if rendered:
+                    print(rendered, file=sys.stderr, end="")
+        raise
     artifacts = [json.loads(line) for line in result.stdout.splitlines()]
     extension = next(item for item in artifacts if item.get("reason") == "compiler-artifact"
                      and item["target"]["name"] == "_native")

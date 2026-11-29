@@ -1621,12 +1621,14 @@ enum BindingTypeRole { Value, Parameter, Result, Error } enum FunctionStatus { N
 enum StateModel { ValueReturning, InPlace, ReadOnly } enum BindingPropertyAccess { Getter, Setter }
 enum BindingPythonOutputTransportKind { Float32C2d }
 enum BindingJavascriptProjection { Runtime }
-struct BindingPythonOutputTransport { kind: BindingPythonOutputTransportKind, rust_parameter: &'static str, python_parameter: &'static str, python_result: &'static str, python_attribute: &'static str, none_allocates: bool }
+struct BindingPythonOutputTransport { kind: BindingPythonOutputTransportKind, rust_parameter: &'static str, rust_tile_type: &'static str, python_parameter: &'static str, python_result: &'static str, python_attribute: &'static str, none_allocates: bool }
 struct BindingParameterContract { name: &'static str, type_name: &'static str, default: BindingDefault }
 struct BindingCallableContract { kind: BindingKind, receiver: Option<BindingReceiver>, parameters: &'static [BindingParameterContract], output_type: &'static str, error_type: Option<&'static str>, state_model: StateModel, operation_semantic_id: Option<&'static str>, python_output_transport: Option<BindingPythonOutputTransport> }
 struct BindingContractEntry { semantic_id: &'static str, item: BindingItem, owner: BindingOwner, rust_path: &'static str, python_name: &'static str, python_native: Option<&'static str>, python_configuration: Option<&'static [()]>, python_property: Option<BindingPropertyAccess>, javascript_name: &'static str, javascript_property: Option<BindingPropertyAccess>, javascript_setter: Option<&'static str>, javascript_projection: BindingJavascriptProjection, feature: &'static str, required_capabilities: &'static [&'static str], status: FunctionStatus, callable: Option<BindingCallableContract>, type_role: Option<BindingTypeRole> }
 struct BindingPropertyContract { type_semantic_id: &'static str, name: &'static str, rust_path: &'static str, output_type: &'static str }
 "#;
+    assert!(generated.contains("rust_tile_type"));
+    assert!(generated.contains("SimilarityTile"));
     let good = "fn cross_similarity(_: &mut dyn FnMut(&SimilarityTile) -> Result<(), BulkSimilarityError>) -> Result<BulkSimilaritySummary, BulkSimilarityError> { Ok(BulkSimilaritySummary) }";
     let bad = "fn cross_similarity(_: &mut dyn FnMut(&SimilarityTile) -> Result<(), BulkSimilarityError>) -> Result<u8, BulkSimilarityError> { Ok(1) }";
     let wrong_sink = "fn cross_similarity(_: &dyn Fn(&SimilarityTile) -> Result<(), BulkSimilarityError>) -> Result<BulkSimilaritySummary, BulkSimilarityError> { Ok(BulkSimilaritySummary) }";

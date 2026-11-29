@@ -101,36 +101,55 @@ pub fn run_indexed<T: Send>(
     //                 .collect()
     // An indexed range preserves the same ordered collection and one work/tick
     // per row, including failures. One result allocation; no molecule cloning.
-    let executor = IndexedExecutor::new(n_jobs)?;
-    Ok(executor.run_indexed(total, progress_bar, message, work))
+    parallel(n_jobs, || {
+        collect_indexed(total, progress_bar, message, work)
+    })
 }
 
 /// Reusable selected Rayon pool for bounded ordered detached work.
 pub struct IndexedExecutor {
-    workers: usize,
     pool: Option<Arc<rayon::ThreadPool>>,
 }
 
 impl IndexedExecutor {
     pub fn new(n_jobs: Option<usize>) -> Result<Self, BatchValidationError> {
         if n_jobs == Some(0) {
-            return Err(BatchValidationError::parameter("n_jobs", "n_jobs must be >= 1"));
+            return Err(BatchValidationError::parameter(
+                "n_jobs",
+                "n_jobs must be >= 1",
+            ));
         }
-        let workers = n_jobs.unwrap_or(1);
         #[cfg(not(target_arch = "wasm32"))]
-        let pool = Some(selected_pool(&POOL, workers)?);
+        let pool = n_jobs
+            .map(|workers| selected_pool(&POOL, workers))
+            .transpose()?;
         #[cfg(target_arch = "wasm32")]
-        let pool = if workers == 1 { None } else { Some(selected_pool(&POOL, workers)?) };
-        Ok(Self { workers, pool })
+        let pool = match n_jobs {
+            Some(1) | None => None,
+            Some(workers) => Some(selected_pool(&POOL, workers)?),
+        };
+        Ok(Self { pool })
     }
 
-    pub fn thread_count(&self) -> usize { self.workers }
+    pub fn thread_count(&self) -> usize {
+        self.pool
+            .as_ref()
+            .map_or_else(rayon::current_num_threads, |pool| {
+                pool.current_num_threads()
+            })
+    }
 
     fn install<R: Send>(&self, f: impl FnOnce() -> R + Send) -> R {
-        if rayon::current_thread_index().is_some() && rayon::current_num_threads() == self.workers {
-            return f();
+        match &self.pool {
+            Some(pool)
+                if rayon::current_thread_index().is_some()
+                    && rayon::current_num_threads() == pool.current_num_threads() =>
+            {
+                f()
+            }
+            Some(pool) => pool.install(f),
+            None => f(),
         }
-        match &self.pool { Some(pool) => pool.install(f), None => f() }
     }
 
     /// Run all indexed items and collect them in input order.
@@ -151,32 +170,65 @@ impl IndexedExecutor {
         //                 })
         //                 .collect()
         // Indexed collection preserves order; one caller-owned pool is reused across calls.
-        let progress = progress_bar
-            .unwrap_or(false)
-            .then(|| BatchProgressBar::new(total, message));
-        let result = self.install(|| {
-            (0..total)
-                .into_par_iter()
-                .map(|index| {
-                    let value = work(index);
-                    if let Some(progress) = &progress {
-                        progress.inc(1);
-                    }
-                    value
-                })
-                .collect()
-        });
-        if let Some(progress) = progress {
-            progress.finish();
-        }
-        result
+        self.install(|| collect_indexed(total, progress_bar, message, work))
     }
+}
+
+fn collect_indexed<T: Send>(
+    total: usize,
+    progress_bar: Option<bool>,
+    message: &'static str,
+    work: impl Fn(usize) -> T + Send + Sync,
+) -> Vec<T> {
+    let progress = progress_bar
+        .unwrap_or(false)
+        .then(|| BatchProgressBar::new(total, message));
+    let result = (0..total)
+        .into_par_iter()
+        .map(|index| {
+            let value = work(index);
+            if let Some(progress) = &progress {
+                progress.inc(1);
+            }
+            value
+        })
+        .collect();
+    if let Some(progress) = progress {
+        progress.finish();
+    }
+    result
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use std::time::Duration;
+
+    #[test]
+    fn default_executor_uses_ambient_pool_but_ordinary_batch_defaults_to_one() {
+        let pool = rayon::ThreadPoolBuilder::new()
+            .num_threads(3)
+            .build()
+            .unwrap();
+        pool.install(|| {
+            let executor = IndexedExecutor::new(None).unwrap();
+            assert_eq!(executor.thread_count(), 3);
+            assert_eq!(
+                executor.run_indexed(2, None, "test", |_| rayon::current_num_threads()),
+                vec![3, 3]
+            );
+            assert_eq!(
+                run_indexed(2, None, None, "test", |_| rayon::current_num_threads()).unwrap(),
+                vec![1, 1]
+            );
+            let explicit = IndexedExecutor::new(Some(2)).unwrap();
+            assert_eq!(explicit.thread_count(), 2);
+            assert_eq!(
+                explicit.run_indexed(2, None, "test", |_| rayon::current_num_threads()),
+                vec![2, 2]
+            );
+        });
+    }
 
     #[test]
     fn reusable_executor_retains_order_and_pool_across_work() {

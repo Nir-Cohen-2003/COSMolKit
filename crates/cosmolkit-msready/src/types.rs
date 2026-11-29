@@ -89,11 +89,16 @@ impl std::fmt::Display for MsReadyFailure {
 }
 impl std::error::Error for MsReadyFailure {}
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+/// Options for one Native MSReady input.
+#[derive(Clone, Debug, PartialEq, Eq, cosmolkit_macros::Configuration)]
 pub struct MsReadyParams {
+    /// Optional source record identifier.
     pub record_id: Option<String>,
+    /// Optional original input SMILES.
     pub original_smiles: Option<String>,
+    /// Maximum permitted rewrite edits.
     pub max_edits: usize,
+    /// Maximum matches considered per sweep.
     pub max_matches_per_sweep: usize,
 }
 impl Default for MsReadyParams {
@@ -193,7 +198,7 @@ pub struct MsReadyExclusion {
     pub folded_hydrogen_mappings: Vec<(usize, usize)>,
     pub reason: &'static str,
 }
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MsReadyEventKind {
     ParserRadicalInitialization,
     AlkaliDisconnection,

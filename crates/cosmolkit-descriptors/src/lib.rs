@@ -5258,10 +5258,12 @@ pub fn neutral_atom_exact_mass_with_valence(
     // RDKit❗✔️:     res -= constants::electronMass * atom->getFormalCharge();
     // The MSReady formula-mass contract reverses that aggregate ionic correction,
     // leaving the neutral-atom masses while preserving the kernel's isotope/H logic.
-    topology.validate().map_err(|source| DescriptorError::InvalidTopology {
-        function: "neutral_atom_exact_mass",
-        source,
-    })?;
+    topology
+        .validate()
+        .map_err(|source| DescriptorError::InvalidTopology {
+            function: "neutral_atom_exact_mass",
+            source,
+        })?;
     let mut total_charge = 0_i32;
     for atom in &topology.atoms {
         total_charge = total_charge

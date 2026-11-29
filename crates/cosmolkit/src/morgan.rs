@@ -179,13 +179,6 @@ impl Clone for MorganInvariants {
     }
 }
 
-impl MorganInvariants {
-    /// Uses the supplied detached query graphs as feature-invariant patterns.
-    pub fn feature_patterns(patterns: Vec<QueryGraph>) -> Self {
-        Self::FeaturePatterns(patterns)
-    }
-}
-
 /// Configuration shared by the four read-only Morgan fingerprint methods.
 ///
 /// Optional vectors preserve `None` separately from `Some(Vec::new())` and

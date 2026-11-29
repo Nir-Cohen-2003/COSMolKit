@@ -246,8 +246,17 @@ fn bond_predicate(value: &BondQueryPredicate) -> Value {
         BondQueryPredicate::NumRingBondsRange(bounds) => {
             let bounds = match bounds {
                 AtomRangeBounds::LessEqual(value) => json!({"kind":"LessEqual", "value":value}),
-                AtomRangeBounds::GreaterEqual(value) => json!({"kind":"GreaterEqual", "value":value}),
-                AtomRangeBounds::Inclusive { lower, upper, lower_open, upper_open } => json!({"kind":"Inclusive", "lower":lower, "upper":upper, "lower_open":lower_open, "upper_open":upper_open}),
+                AtomRangeBounds::GreaterEqual(value) => {
+                    json!({"kind":"GreaterEqual", "value":value})
+                }
+                AtomRangeBounds::Inclusive {
+                    lower,
+                    upper,
+                    lower_open,
+                    upper_open,
+                } => {
+                    json!({"kind":"Inclusive", "lower":lower, "upper":upper, "lower_open":lower_open, "upper_open":upper_open})
+                }
             };
             json!({"kind":"NumRingBondsRange", "bounds":bounds})
         }
@@ -385,6 +394,34 @@ fn text_map(map: &std::collections::BTreeMap<PropertyText, PropertyText>) -> Val
             .collect(),
     )
 }
+fn ring_graph(value: &cosmolkit_model::ring_decomposition::RingGraph) -> Value {
+    let cosmolkit_model::ring_decomposition::RingGraph {
+        node_count,
+        adjacency,
+        edges,
+        edge_ids_by_endpoints,
+    } = value;
+    json!({"node_count":usize_value(*node_count),
+        "adjacency":adjacency.iter().map(|row| row.iter().map(|(node, edge)| [usize_value(*node), usize_value(*edge)]).collect::<Vec<_>>()).collect::<Vec<_>>(),
+        "edges":edges.iter().map(|edge| json!({"id":usize_value(edge.id), "from":usize_value(edge.from), "to":usize_value(edge.to)})).collect::<Vec<_>>(),
+        "edge_ids_by_endpoints":edge_ids_by_endpoints.iter().map(|(&(a,b), &id)| [usize_value(a),usize_value(b),usize_value(id)]).collect::<Vec<_>>()})
+}
+fn ring_decomposition(value: &cosmolkit_model::ring_decomposition::RingDecomposition) -> Value {
+    // Exact stored state only; no ring reconstruction. O(size of the stored decomposition).
+    let families = |values: &[cosmolkit_model::ring_decomposition::RingFamily]| {
+        values.iter().map(|family| json!({"nodes":family.nodes.iter().copied().map(usize_value).collect::<Vec<_>>(), "edges":family.edges.iter().copied().map(usize_value).collect::<Vec<_>>()})).collect::<Vec<_>>()
+    };
+    let components = value.components.iter().map(|component| {
+        let cosmolkit_model::ring_decomposition::RingComponent { graph, original_nodes, original_edges, predecessor, distance, reachable, directed_paths, cycle_families, prototype_counts, relations, urfs } = component;
+        json!({"graph":ring_graph(graph), "original_nodes":original_nodes, "original_edges":original_edges,
+            "predecessor":predecessor, "distance":distance, "reachable":reachable, "directed_paths":directed_paths,
+            "cycle_families":cycle_families.iter().map(|family| {
+                let cosmolkit_model::ring_decomposition::RingCycleFamily { weight, root, p, q, x, prototype, relevant } = family;
+                json!({"weight":usize_value(*weight), "root":usize_value(*root), "p":usize_value(*p), "q":usize_value(*q), "x":x.map(usize_value), "prototype":prototype, "relevant":relevant})
+            }).collect::<Vec<_>>(), "prototype_counts":prototype_counts, "relations":relations, "urfs":urfs})
+    }).collect::<Vec<_>>();
+    json!({"graph":ring_graph(&value.graph), "urfs":families(&value.urfs), "relevant_cycle_count_bits":float_bits(value.relevant_cycle_count()), "components":components})
+}
 fn ring_info(value: &SourceRingInfo) -> Value {
     let atom_lists = |rows: &[Vec<AtomId>]| {
         rows.iter()
@@ -413,7 +450,7 @@ fn ring_info(value: &SourceRingInfo) -> Value {
         "atom_members":usize_lists(&value.atom_members), "bond_members":usize_lists(&value.bond_members),
         "atom_rings":atom_lists(&value.atom_rings), "bond_rings":bond_lists(&value.bond_rings),
         "atom_ring_families":atom_lists(&value.atom_ring_families), "bond_ring_families":bond_lists(&value.bond_ring_families),
-        "relevant_cycle_count":value.relevant_cycle_count.map(usize_value), "fused_rings":value.fused_rings,
+        "relevant_cycle_count":value.relevant_cycle_count.map(usize_value), "decomposition":value.decomposition.as_deref().map(ring_decomposition), "fused_rings":value.fused_rings,
         "num_fused_bonds":value.num_fused_bonds.iter().copied().map(usize_value).collect::<Vec<_>>()})
 }
 fn graph(value: &QueryGraph) -> Value {
@@ -713,6 +750,10 @@ mod tests {
         let encoded = range(&range_a);
         assert_eq!(encoded["bounds"]["lower_open"], true);
         assert_eq!(encoded["data_function"]["upper"], 8);
+        let bond_range = bond_predicate(&BondQueryPredicate::NumRingBondsRange(
+            AtomRangeBounds::LessEqual(2),
+        ));
+        assert_eq!(bond_range["bounds"]["value"], 2);
         let none = RecursiveStructureQuery::new();
         let some = RecursiveStructureQuery::from_query_graph(
             graph_with_atom(QueryNode::Predicate(AtomQueryPredicate::Any)),
@@ -856,6 +897,33 @@ mod tests {
         assert_ne!(query_graph_parameter_metadata(&first), encoded);
     }
     #[test]
+    fn stored_ring_decompositions_remain_distinct() {
+        use cosmolkit_model::ring_decomposition::{RingDecomposition, RingGraph};
+        use std::{collections::BTreeMap, sync::Arc};
+        let graph = RingGraph {
+            node_count: 0,
+            adjacency: vec![],
+            edges: vec![],
+            edge_ids_by_endpoints: BTreeMap::new(),
+        };
+        let mut first = graph_with_atom(QueryNode::Predicate(AtomQueryPredicate::Any));
+        let mut rings = SourceRingInfo::default();
+        rings.decomposition = Some(Arc::new(
+            RingDecomposition::new(graph.clone(), vec![], 0.0, vec![]).unwrap(),
+        ));
+        first.replace_source_ring_info(rings.clone());
+        let encoded = query_graph_parameter_metadata(&first);
+        rings.decomposition = Some(Arc::new(
+            RingDecomposition::new(graph, vec![], 1.0, vec![]).unwrap(),
+        ));
+        first.replace_source_ring_info(rings);
+        assert_ne!(query_graph_parameter_metadata(&first), encoded);
+        assert_eq!(
+            query_graph_parameter_metadata(&first.copy_stored_state()),
+            query_graph_parameter_metadata(&first)
+        );
+    }
+    #[test]
     fn exact_snapshot_matches_original_nested_descriptor_but_source_clone_remains_distinct() {
         let mut inner = graph_with_atom(QueryNode::Predicate(AtomQueryPredicate::AtomicNumber(6)));
         inner
@@ -875,6 +943,7 @@ mod tests {
         let mut recursive = RecursiveStructureQuery::from_query_graph(inner, 19)
             .with_source_smarts(PropertyText::from_bytes(b"\xff"));
         recursive.insert_atom_index(-3);
+        recursive.set_initialized(true);
         let outer = graph_with_atom(QueryNode::And(vec![
             QueryNode::Predicate(AtomQueryPredicate::RecursiveSmarts(recursive)),
             QueryNode::Or(vec![]),
@@ -935,6 +1004,7 @@ mod tests {
             vec![AtomId::new(1)],
             vec![BondId::new(0)],
         )
+        .unwrap()
         .with_id(9)
         .with_write_id(11);
         let mut graph = QueryGraph::from_parts(

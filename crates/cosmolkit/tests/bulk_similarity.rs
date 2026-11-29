@@ -1,7 +1,8 @@
 use cosmolkit::{
     BulkSimilarityParams, Fingerprint, FingerprintBatch, FingerprintBatchOrigin, FingerprintConfig,
     FingerprintFamily, FingerprintInputCause, FingerprintInputStage, Molecule,
-    MorganFingerprintParams, MorganGeneratorParams, SmilesParseParams, TopologicalFingerprintParams,
+    MorganFingerprintParams, MorganGeneratorParams, SmilesParseParams,
+    TopologicalFingerprintParams,
 };
 use std::error::Error;
 
@@ -50,7 +51,10 @@ fn ordered_morgan_batches_forward_configuration_and_preserve_errors() {
         );
         assert!(matches!(error.cause(), FingerprintInputCause::Parse(_)));
         assert!(error.source().is_some());
-        assert_eq!(batch.metadata().unwrap().origin(), FingerprintBatchOrigin::Generated);
+        assert_eq!(
+            batch.metadata().unwrap().origin(),
+            FingerprintBatchOrigin::Generated
+        );
         assert_eq!(
             batch.metadata().unwrap().actual_widths(),
             &[Some(128), None, Some(128)]
@@ -213,7 +217,10 @@ fn nondefault_morgan_calls_and_parser_settings_reach_scalar_owner() {
             .fingerprint_morgan_with_params(&params, None)
             .unwrap();
         assert_eq!(batch.fingerprints()[0].as_ref(), Some(&expected));
-        assert_eq!(batch.metadata().unwrap().family(), FingerprintFamily::Morgan);
+        assert_eq!(
+            batch.metadata().unwrap().family(),
+            FingerprintFamily::Morgan
+        );
         assert_eq!(
             batch.metadata().unwrap().to_dict()["parameters"]["generator"]["fp_size"],
             params.generator.fp_size
@@ -261,7 +268,7 @@ fn explicit_feature_pattern_invariants_reach_native_scalar_owner() {
         cosmolkit::parse_smarts("[#8]").unwrap(),
     ];
     let params = MorganFingerprintParams {
-        invariants: cosmolkit::MorganInvariants::feature_patterns(patterns),
+        invariants: cosmolkit::MorganInvariants::FeaturePatterns(patterns),
         ..Default::default()
     };
     let config = FingerprintConfig::morgan(params.clone());
@@ -449,7 +456,10 @@ fn heterogeneous_density_folding_rejects_even_empty_other_axis_before_sink() {
         &Default::default(),
     )
     .unwrap();
-    assert_eq!(mixed.metadata().unwrap().actual_widths(), &[Some(128), Some(512)]);
+    assert_eq!(
+        mixed.metadata().unwrap().actual_widths(),
+        &[Some(128), Some(512)]
+    );
     let empty =
         FingerprintBatch::from_smiles(&[], &config, &Default::default(), &Default::default())
             .unwrap();
@@ -523,13 +533,65 @@ fn dense_morgan_count_bounds_reject_globally_before_any_sink() {
 #[test]
 fn prepared_selection_remaps_metadata_and_rejects_unprepared_batches() {
     let config = FingerprintConfig::Morgan(MorganFingerprintParams::default());
-    let prepared = FingerprintBatch::from_fingerprints(&[Some(Fingerprint::new(64)), None], &config).unwrap();
+    let prepared =
+        FingerprintBatch::from_fingerprints(&[Some(Fingerprint::new(64)), None], &config).unwrap();
     let selected = prepared.select(&[1, 0, 1]).unwrap();
-    assert_eq!(selected.metadata().unwrap().actual_widths(), &[None, Some(64), None]);
-    assert_eq!(selected.errors().iter().map(|e| e.index()).collect::<Vec<_>>(), vec![0, 2]);
+    assert_eq!(
+        selected.metadata().unwrap().actual_widths(),
+        &[None, Some(64), None]
+    );
+    assert_eq!(
+        selected
+            .errors()
+            .iter()
+            .map(|e| e.index())
+            .collect::<Vec<_>>(),
+        vec![0, 2]
+    );
     assert_eq!(selected.select(&[]).unwrap().n_bits(), prepared.n_bits());
     let plain = FingerprintBatch::new(vec![Some(Fingerprint::new(64))]);
     assert!(plain.metadata().is_none());
     let mut sink = |_: &cosmolkit::SimilarityTile| Ok(());
-    assert!(matches!(cosmolkit::cross_similarity(&plain, &prepared, &BulkSimilarityParams::default(), &mut sink), Err(cosmolkit::BulkSimilarityError::MissingConfiguration { side: "left" })));
+    assert!(matches!(
+        cosmolkit::cross_similarity(
+            &plain,
+            &prepared,
+            &BulkSimilarityParams::default(),
+            &mut sink
+        ),
+        Err(cosmolkit::BulkSimilarityError::MissingConfiguration { side: "left" })
+    ));
+}
+
+#[test]
+fn topological_ignored_atoms_are_part_of_configuration_before_output() {
+    let base = TopologicalFingerprintParams::default();
+    let changed = TopologicalFingerprintParams {
+        ignore_atoms: Some(vec![0]),
+        ..base.clone()
+    };
+    let left = FingerprintBatch::from_smiles(
+        &["CC".into()],
+        &FingerprintConfig::Topological(base),
+        &SmilesParseParams::default(),
+        &BulkSimilarityParams::default(),
+    )
+    .unwrap();
+    let right = FingerprintBatch::from_smiles(
+        &["CC".into()],
+        &FingerprintConfig::Topological(changed),
+        &SmilesParseParams::default(),
+        &BulkSimilarityParams::default(),
+    )
+    .unwrap();
+    let mut called = false;
+    let mut sink = |_: &cosmolkit::SimilarityTile| {
+        called = true;
+        Ok(())
+    };
+    assert!(matches!(
+        cosmolkit::cross_similarity(&left, &right, &BulkSimilarityParams::default(), &mut sink),
+        Err(cosmolkit::BulkSimilarityError::IncompatibleConfigurations)
+    ));
+    assert!(!called);
 }

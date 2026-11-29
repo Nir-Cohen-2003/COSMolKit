@@ -24,6 +24,8 @@ pub use pipeline::{
     standardize, standardize_smiles,
 };
 pub use profile::{BEHAVIOR, NITRATE_ADAPTATION_ID, PROFILE_ID, PROFILE_VERSION};
+#[doc(hidden)]
+pub use types::__configuration_MsReadyParams;
 pub use types::*;
 #[cfg(test)]
 use validate::validate_input;

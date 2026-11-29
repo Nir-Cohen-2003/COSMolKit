@@ -3922,6 +3922,7 @@ mod parameter_metadata_accessors_tests {
             PropertyText::from_bytes(b"v\xff"),
         );
         let stereo = StereoGroup::new(crate::StereoGroupKind::Or, vec![AtomId::new(0)], vec![])
+            .unwrap()
             .with_id(7)
             .with_write_id(9);
         let mut inner = QueryGraph::from_parts(
@@ -3957,6 +3958,7 @@ mod parameter_metadata_accessors_tests {
             .with_source_smarts(PropertyText::from_bytes(b"\xff\0"));
         recursive.insert_atom_index(-4);
         recursive.insert_atom_index(8);
+        recursive.set_initialized(true);
         let predicate = QueryNode::And(vec![
             QueryNode::Not(Box::new(QueryNode::Predicate(
                 AtomQueryPredicate::RecursiveSmarts(recursive),
@@ -3993,6 +3995,7 @@ mod parameter_metadata_accessors_tests {
         else {
             panic!("recursive")
         };
+        assert!(recursive.is_initialized());
         assert_eq!(recursive.source_smarts().unwrap().as_bytes(), b"\xff\0");
         assert_eq!(
             recursive.atom_indices().iter().copied().collect::<Vec<_>>(),

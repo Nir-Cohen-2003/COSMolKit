@@ -1447,6 +1447,33 @@ fn validate_callable(
     validate_signature(owner, rust, payload)
 }
 
+fn transport_tile_type<'a>(
+    callable: &'a CallablePayload,
+    transport: &PythonOutputTransport,
+) -> Option<&'a Type> {
+    let parameter = callable
+        .parameters
+        .iter()
+        .find(|parameter| parameter.name == transport.rust_parameter)?;
+    let Type::Reference(reference) = &parameter.ty else {
+        return None;
+    };
+    let Type::TraitObject(object) = reference.elem.as_ref() else {
+        return None;
+    };
+    let syn::TypeParamBound::Trait(bound) = object.bounds.first()? else {
+        return None;
+    };
+    let syn::PathArguments::Parenthesized(arguments) = &bound.path.segments.last()?.arguments
+    else {
+        return None;
+    };
+    let Type::Reference(tile) = &arguments.inputs.first()?.ty else {
+        return None;
+    };
+    Some(tile.elem.as_ref())
+}
+
 fn validate_python_output_transport(
     entry: &BindingEntry,
     transport: &PythonOutputTransport,
@@ -2143,12 +2170,14 @@ fn expand_registry(registry: BindingRegistry) -> syn::Result<proc_macro2::TokenS
                 let python_output_transport = match &entry.python_output_transport {
                     Some(transport) => {
                         let rust_parameter = transport.rust_parameter.to_string();
+                        let rust_tile_type = transport_tile_type(payload, transport)
+                            .expect("transport was validated");
                         let python_parameter = transport.python_parameter.to_string();
                         let python_result = transport.python_result.to_string();
                         let python_attribute = transport.python_attribute.to_string();
                         quote!(Some(crate::BindingPythonOutputTransport {
                             kind: crate::BindingPythonOutputTransportKind::Float32C2d,
-                            rust_parameter: #rust_parameter, python_parameter: #python_parameter,
+                            rust_parameter: #rust_parameter, rust_tile_type: stringify!(#rust_tile_type), python_parameter: #python_parameter,
                             python_result: #python_result, python_attribute: #python_attribute,
                             none_allocates: true,
                         }))

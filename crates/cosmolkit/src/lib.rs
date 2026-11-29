@@ -121,14 +121,14 @@ pub use drawing::DrawingWriteError;
 mod alignment;
 #[cfg(feature = "cap-kekulize")]
 mod atom_ranking;
-#[cfg(feature = "cap-inchi")]
-mod inchi;
 #[cfg(all(
     feature = "cap-fingerprints",
     feature = "cap-smiles",
     feature = "cap-batch"
 ))]
 mod bulk_similarity;
+#[cfg(feature = "cap-inchi")]
+mod inchi;
 #[cfg(feature = "cap-matrices")]
 mod matrices;
 mod molecule;
@@ -150,23 +150,23 @@ pub use cosmolkit_macros::{Configuration, project_configuration};
 #[cfg(feature = "cap-transforms")]
 pub use graph_queries::*;
 mod molecule_builder;
-#[cfg(feature = "cap-inchi")]
-pub use cosmolkit_inchi::{InchiError, InchiErrorKind};
-#[cfg(feature = "cap-inchi")]
-pub use inchi::{
-    InchiDiagnostic, InchiDiagnosticLevel, InchiReadParams, InchiResult, InchiWriteParams,
-    inchi_to_key,
-};
 #[cfg(all(
     feature = "cap-fingerprints",
     feature = "cap-smiles",
     feature = "cap-batch"
 ))]
 pub use bulk_similarity::{
-    BulkSimilarityError, BulkSimilarityParams, BulkSimilaritySummary,
-    FingerprintBatchMetadata, FingerprintBatchOrigin, FingerprintConfig, FingerprintFamily,
-    FingerprintInputCause, FingerprintInputFailure, FingerprintInputStage, SimilarityTile,
-    cross_similarity, cross_similarity_smiles,
+    BulkSimilarityError, BulkSimilarityParams, BulkSimilaritySummary, FingerprintBatchMetadata,
+    FingerprintBatchOrigin, FingerprintConfig, FingerprintFamily, FingerprintInputCause,
+    FingerprintInputFailure, FingerprintInputStage, SimilarityTile, cross_similarity,
+    cross_similarity_smiles,
+};
+#[cfg(feature = "cap-inchi")]
+pub use cosmolkit_inchi::{InchiError, InchiErrorKind};
+#[cfg(feature = "cap-inchi")]
+pub use inchi::{
+    InchiDiagnostic, InchiDiagnosticLevel, InchiReadParams, InchiResult, InchiWriteParams,
+    inchi_to_key,
 };
 #[cfg(feature = "cap-msready")]
 mod msready;
@@ -1133,3 +1133,17 @@ mod msready_feature_gate_docs {
     /// ```
     const RESULT: () = ();
 }
+
+#[cfg(all(
+    feature = "cap-fingerprints",
+    feature = "cap-smiles",
+    feature = "cap-batch"
+))]
+#[doc(hidden)]
+pub use bulk_similarity::__configuration_BulkSimilarityParams;
+#[cfg(feature = "cap-msready")]
+#[doc(hidden)]
+pub use cosmolkit_msready::{__ck_configuration_MsReadyParams, __configuration_MsReadyParams};
+#[cfg(all(feature = "cap-msready", feature = "cap-batch"))]
+#[doc(hidden)]
+pub use msready::__configuration_MsReadyBatchParams;

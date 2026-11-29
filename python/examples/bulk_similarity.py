@@ -27,7 +27,9 @@ with TemporaryDirectory() as directory:
         ck.cross_similarity(inputs, reference, out=block)
         mapped.flush()
         completed.append(row)
-    metadata = json.dumps({"completed_rows": completed, "reference": reference.metadata.to_dict()})
+    reference_metadata = reference.metadata
+    assert reference_metadata is not None
+    metadata = json.dumps({"completed_rows": completed, "reference": reference_metadata.to_dict()})
     del block, mapped
     reopened = np.memmap(path, mode="r", dtype=np.float32, shape=(2, len(reference)))
     print(json.loads(metadata), reopened)

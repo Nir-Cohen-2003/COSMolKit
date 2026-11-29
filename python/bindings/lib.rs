@@ -36,6 +36,7 @@ mod bio_values;
 mod bio_write_configuration;
 mod bond_cuts;
 mod builder;
+mod bulk_similarity;
 #[path = "../framework/callbacks.rs"]
 mod callbacks;
 mod canonical_errors;
@@ -53,7 +54,9 @@ mod indexed_edits;
 mod indexed_graph_errors;
 mod ipc;
 mod mapped_fragments;
+mod mapping_values;
 mod molecule_transfer;
+mod msready;
 mod pains;
 mod protein_transfer;
 #[cfg(test)]
@@ -226,6 +229,12 @@ pub mod native {
         RecapDecompositionErrorKind, RecapLookupError, RecapLookupErrorKind,
     };
     #[pymodule_export]
+    use super::bulk_similarity::{
+        BulkSimilarityError, BulkSimilarityParams, BulkSimilarityResult, FingerprintBatchMetadata,
+        FingerprintBatchOrigin, FingerprintConfig, FingerprintFamily, FingerprintInputFailure,
+        FingerprintInputStage, cross_similarity, cross_similarity_smiles,
+    };
+    #[pymodule_export]
     use super::graph_queries::AtomEnvironment;
     #[pymodule_export]
     use super::indexed_edits::{MappedSubgraph, SubgraphMapping, SubgraphSelection};
@@ -233,6 +242,20 @@ pub mod native {
     use super::indexed_graph_errors::{IndexedGraphError, IndexedGraphErrorKind};
     #[pymodule_export]
     use super::mapped_fragments::MappedFragment;
+    #[pymodule_export]
+    use super::mapping_values::{AtomMapping, BondMapping, TopologyMapping};
+    #[pymodule_export]
+    use super::msready::{
+        MsReadyAtomDisposition, MsReadyAtomDispositionKind, MsReadyAtomDispositionTag,
+        MsReadyBatchParams, MsReadyBatchRecord, MsReadyBatchResult, MsReadyCompositionEntry,
+        MsReadyEvent, MsReadyEventKind, MsReadyExclusion, MsReadyFailure, MsReadyFailureEvidence,
+        MsReadyFailureKind, MsReadyHydrogenDisposition, MsReadyHydrogenDispositionKind,
+        MsReadyHydrogenDispositionTag, MsReadyIdentifierDiagnostics, MsReadyInputLink,
+        MsReadyLocation, MsReadyOrigin, MsReadyOriginal, MsReadyParams, MsReadyProduct,
+        MsReadyProtonCarrier, MsReadyProtonCarrierTag, MsReadyResult, MsReadyRunInfo, MsReadyStage,
+        MsReadyStatus, MsReadyStatusTag, MsReadyWarning, msready_from_smiles,
+        msready_from_smiles_list,
+    };
     #[pymodule_init]
     fn register_errors(module: &pyo3::Bound<'_, pyo3::types::PyModule>) -> pyo3::PyResult<()> {
         super::error_framework::register(module)

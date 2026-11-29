@@ -54,12 +54,18 @@ impl FingerprintConfig {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// Execution and tiling options for bulk similarity.
+#[derive(Debug, Clone, PartialEq, Eq, cosmolkit_macros::Configuration)]
 pub struct BulkSimilarityParams {
+    /// Maximum inputs prepared per chunk.
     pub batch_size: usize,
+    /// Maximum output tile rows.
     pub tile_rows: usize,
+    /// Maximum output tile columns.
     pub tile_cols: usize,
+    /// Optional worker count; None uses the ambient pool.
     pub n_jobs: Option<usize>,
+    /// Display progress while processing tiles.
     pub progress_bar: bool,
 }
 impl Default for BulkSimilarityParams {
@@ -115,7 +121,9 @@ pub enum BulkSimilarityError {
     TopologicalConfig(crate::TopologicalFingerprintError),
     Execution(crate::BatchValidationError),
     IncompatibleConfigurations,
-    MissingConfiguration { side: &'static str },
+    MissingConfiguration {
+        side: &'static str,
+    },
     IncompatibleWidths {
         side: &'static str,
         index: usize,
@@ -143,7 +151,10 @@ impl fmt::Display for BulkSimilarityError {
             }
             Self::Execution(source) => write!(f, "batch execution failed: {source}"),
             Self::IncompatibleConfigurations => f.write_str("fingerprint configurations differ"),
-            Self::MissingConfiguration { side } => write!(f, "{side} fingerprint batch has no preparation configuration"),
+            Self::MissingConfiguration { side } => write!(
+                f,
+                "{side} fingerprint batch has no preparation configuration"
+            ),
             Self::IncompatibleWidths {
                 side,
                 index,
@@ -296,25 +307,45 @@ pub(crate) struct BatchPreparation {
 }
 impl BatchPreparation {
     pub(crate) fn select(&self, indices: &[usize]) -> Self {
-        let mut metadata = self.metadata.clone();
-        metadata.actual_widths = indices.iter().map(|&i| self.metadata.actual_widths[i]).collect();
-        let errors = indices.iter().enumerate().flat_map(|(index, &original)| {
-            self.errors.iter().filter(move |error| error.index == original).map(move |error| {
-                let mut error = error.clone(); error.index = index; error
+        let metadata = FingerprintBatchMetadata {
+            family: self.metadata.family,
+            configuration: self.metadata.configuration.clone(),
+            parser: self.metadata.parser.clone(),
+            origin: self.metadata.origin,
+            actual_widths: indices
+                .iter()
+                .map(|&i| self.metadata.actual_widths[i])
+                .collect(),
+        };
+        let errors = indices
+            .iter()
+            .enumerate()
+            .flat_map(|(index, &original)| {
+                let start = self.errors.partition_point(|error| error.index < original);
+                let end = self.errors.partition_point(|error| error.index <= original);
+                self.errors[start..end].iter().map(move |error| {
+                    let mut error = error.clone();
+                    error.index = index;
+                    error
+                })
             })
-        }).collect();
+            .collect();
         Self { errors, metadata }
     }
 }
 impl crate::FingerprintBatch {
-    pub fn fingerprints(&self) -> &[Option<Fingerprint>] { self.values() }
+    pub fn fingerprints(&self) -> &[Option<Fingerprint>] {
+        self.values()
+    }
     pub fn errors(&self) -> &[FingerprintInputFailure] {
         self.preparation.as_ref().map_or(&[], |p| &p.errors)
     }
     pub fn metadata(&self) -> Option<&FingerprintBatchMetadata> {
         self.preparation.as_ref().map(|p| &p.metadata)
     }
-    pub fn valid_mask(&self) -> Vec<bool> { self.values().iter().map(Option::is_some).collect() }
+    pub fn valid_mask(&self) -> Vec<bool> {
+        self.values().iter().map(Option::is_some).collect()
+    }
 
     pub fn from_smiles(
         smiles: &[String],
@@ -485,7 +516,7 @@ fn fingerprint_configuration_metadata(config: &FingerprintConfig) -> serde_json:
             "target_density": params.target_density, "target_density_bits": format!("0x{:016x}", params.target_density.to_bits()),
             "min_size": params.min_size, "branched_paths": params.branched_paths,
             "use_bond_order": params.use_bond_order, "atom_invariants": params.atom_invariants,
-            "from_atoms": params.from_atoms,
+            "from_atoms": params.from_atoms, "ignore_atoms": params.ignore_atoms,
         }),
     }
 }
@@ -685,8 +716,12 @@ fn cross_similarity_with_executor(
     output: &mut dyn FnMut(&SimilarityTile) -> Result<(), BulkSimilarityError>,
     executor: &cosmolkit_batch::IndexedExecutor,
 ) -> Result<BulkSimilaritySummary, BulkSimilarityError> {
-    let left_metadata = left.metadata().ok_or(BulkSimilarityError::MissingConfiguration { side: "left" })?;
-    let right_metadata = right.metadata().ok_or(BulkSimilarityError::MissingConfiguration { side: "right" })?;
+    let left_metadata = left
+        .metadata()
+        .ok_or(BulkSimilarityError::MissingConfiguration { side: "left" })?;
+    let right_metadata = right
+        .metadata()
+        .ok_or(BulkSimilarityError::MissingConfiguration { side: "right" })?;
     if left_metadata.family != right_metadata.family
         || left_metadata.configuration != right_metadata.configuration
     {

@@ -224,6 +224,23 @@ impl Default for TopologyBlock {
 }
 
 impl TopologyBlock {
+    /// Return the stored adjacency row lengths in atom order.
+    pub fn degrees(&self) -> Result<Vec<usize>, TopologyValidationError> {
+        (0..self.atoms.len())
+            .map(|index| {
+                self.adjacency
+                    .try_neighbors_of(index)
+                    .map(<[_]>::len)
+                    .ok_or(TopologyValidationError::AdjacencyMismatch)
+            })
+            .collect()
+    }
+
+    /// Borrow the stored stereo groups in their original order.
+    pub fn stereo_groups(&self) -> &[StereoGroup] {
+        &self.stereo_groups
+    }
+
     /// Copy complete substance groups with their typed references in the destination index space.
     pub fn remapped_substance_groups(
         &self,
@@ -1717,6 +1734,25 @@ impl TopologyBatchEdit {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn detached_readers_preserve_rows_and_reject_missing_adjacency() {
+        let atoms = vec![atom(0), atom(1), atom(2)];
+        let bonds = vec![Bond::from_spec(
+            BondId::new(0),
+            BondSpec::new(AtomId::new(0), AtomId::new(1), BondOrder::Single),
+        )];
+        let group = StereoGroup::new(StereoGroupKind::Or, vec![AtomId::new(1)], vec![]).unwrap();
+        let mut topology =
+            TopologyBlock::try_from_parts(atoms, bonds, vec![], vec![group.clone()]).unwrap();
+        assert_eq!(topology.degrees().unwrap(), [1, 1, 0]);
+        assert_eq!(topology.stereo_groups(), &[group]);
+        topology.adjacency = AdjacencyList::default();
+        assert_eq!(
+            topology.degrees(),
+            Err(TopologyValidationError::AdjacencyMismatch)
+        );
+    }
+
     fn fixture_text(value: &crate::PropertyText) -> &str {
         std::str::from_utf8(value.as_bytes()).expect("unchanged UTF-8 fixture bytes")
     }

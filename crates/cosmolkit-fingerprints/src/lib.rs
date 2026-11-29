@@ -123,7 +123,8 @@ pub use layered::{
 };
 pub use morgan::{
     MorganAtomInvariants, MorganCall, MorganGeneratorParams, morgan_bits, morgan_count,
-    morgan_sparse_bits, morgan_sparse_count, validate_morgan_batch_params, validate_morgan_dense_output,
+    morgan_sparse_bits, morgan_sparse_count, validate_morgan_batch_params,
+    validate_morgan_dense_output,
 };
 pub use packed_codes::{atom_pair_code, topological_torsion_code, topological_torsion_hash};
 pub use prepared::MorganPreparedInput;

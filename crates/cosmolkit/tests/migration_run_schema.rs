@@ -672,18 +672,38 @@ const MSREADY_IDS: &[&str] = &[
     "Molecule.with_msready_with_params",
 ];
 
-
 #[test]
 fn msready_registry_is_an_exact_opt_in_native_suffix() {
     let rows: Vec<_> = BINDING_CONTRACT
         .iter()
         .filter(|contract| contract.feature == "cap-msready")
         .collect();
-    let mut expected = if cfg!(feature = "cap-msready") { MSREADY_IDS.to_vec() } else { vec![] };
+    let mut expected = if cfg!(feature = "cap-msready") {
+        MSREADY_IDS.to_vec()
+    } else {
+        vec![]
+    };
     if cfg!(feature = "cap-msready") {
-        expected.extend_from_slice(&["types.AtomMapping", "types.BondMapping", "types.TopologyMapping", "module.msready_from_smiles"]);
-        if cfg!(feature = "cap-batch") { expected.extend_from_slice(&["types.MsReadyBatchParams", "types.MsReadyBatchRecord", "types.MsReadyBatchResult", "module.msready_from_smiles_list"]); }
-        expected.extend_from_slice(&["types.MsReadyStatusTag", "types.MsReadyProtonCarrierTag", "types.MsReadyHydrogenDispositionTag", "types.MsReadyAtomDispositionTag"]);
+        expected.extend_from_slice(&[
+            "types.AtomMapping",
+            "types.BondMapping",
+            "types.TopologyMapping",
+            "module.msready_from_smiles",
+        ]);
+        if cfg!(feature = "cap-batch") {
+            expected.extend_from_slice(&[
+                "types.MsReadyBatchParams",
+                "types.MsReadyBatchRecord",
+                "types.MsReadyBatchResult",
+                "module.msready_from_smiles_list",
+            ]);
+        }
+        expected.extend_from_slice(&[
+            "types.MsReadyStatusTag",
+            "types.MsReadyProtonCarrierTag",
+            "types.MsReadyHydrogenDispositionTag",
+            "types.MsReadyAtomDispositionTag",
+        ]);
     }
     assert_eq!(
         rows.iter().map(|row| row.semantic_id).collect::<Vec<_>>(),
@@ -696,7 +716,10 @@ fn msready_registry_is_an_exact_opt_in_native_suffix() {
         return;
     }
     assert_eq!(
-        BINDING_CONTRACT[BINDING_CONTRACT.iter().position(|row| row.semantic_id == MSREADY_IDS[0]).unwrap()..][..expected.len()]
+        BINDING_CONTRACT[BINDING_CONTRACT
+            .iter()
+            .position(|row| row.semantic_id == MSREADY_IDS[0])
+            .unwrap()..][..expected.len()]
             .iter()
             .map(|row| row.semantic_id)
             .collect::<Vec<_>>(),
@@ -715,9 +738,9 @@ fn msready_registry_is_an_exact_opt_in_native_suffix() {
         assert_eq!(row.callable, None);
         let role = match *id {
             "types.MsReadyParams" => BindingTypeRole::Parameter,
-            "types.MsReadyFailureKind"
-            | "types.MsReadyFailure"
-            | "types.MsReadyFailureEvidence" => BindingTypeRole::Error,
+            "types.MsReadyFailureKind" => BindingTypeRole::Value,
+            "types.MsReadyFailure" => BindingTypeRole::Error,
+            "types.MsReadyFailureEvidence" => BindingTypeRole::Result,
             _ => BindingTypeRole::Result,
         };
         assert_eq!(row.type_role, Some(role), "{id}");

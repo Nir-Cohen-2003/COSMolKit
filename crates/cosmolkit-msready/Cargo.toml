@@ -8,6 +8,7 @@ version.workspace = true
 edition.workspace = true
 
 [dependencies]
+cosmolkit-macros = { version = "0.6.4", path = "../cosmolkit-macros" }
 cosmolkit-core = { version = "0.6.4", path = "../cosmolkit-core" }
 cosmolkit-descriptors = { version = "0.6.4", path = "../cosmolkit-descriptors" }
 cosmolkit-inchi = { version = "0.6.4", path = "../cosmolkit-inchi" }

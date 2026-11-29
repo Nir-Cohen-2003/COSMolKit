@@ -309,6 +309,7 @@ fn native_bulk_output_transport_is_typed_and_capability_gated() {
             ("output", "out", "BulkSimilarityResult", "scores")
         );
         assert!(transport.none_allocates);
+        assert_eq!(compact(transport.rust_tile_type), "crate::SimilarityTile");
         assert!(
             compact(callable.parameters.last().unwrap().type_name)
                 .contains("FnMut(&crate::SimilarityTile)->Result<(),crate::BulkSimilarityError>")

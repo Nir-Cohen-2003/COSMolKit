@@ -1,5 +1,8 @@
 """Installed Native MSReady: complete typed evidence and ordered batches."""
 
+import operator
+import pickle
+
 import pytest
 import cosmolkit as ck
 
@@ -40,18 +43,18 @@ def group_kind(kind):
 
 
 def topology(value):
-    atoms = [(a.id(), a.degree(), a.atomic_number(), a.formal_charge(),
-              a.explicit_hydrogens(), a.chiral_tag_code(), a.isotope(), a.atom_map(),
-              a.is_aromatic(), a.no_implicit(), int(a.hybridization()), a.radical_electrons(),
-              a.cip_neighbor_order(), a.cip_rank()) for a in value.atoms]
-    bonds = [(b.id(), b.begin(), b.end(), b.stereo_atoms(), b.order_code(),
-              b.direction_code(), b.stereo_code(), b.is_aromatic(), b.is_conjugated(),
-              b.cip_neighbor_order()) for b in value.bonds]
-    groups = [(g.id().index(), group_kind(g.kind()),
-               None if g.display() is None else [b.points() for b in g.display().brackets()],
-               [(c.bond(), c.vector()) for c in g.cstates()], g.head_crossing_bonds(),
-               g.crossing_bond_correspondence()) for g in value.substance_groups]
-    stereo = [(g.id(), g.atoms(), g.bonds()) for g in value.stereo_groups]
+    atoms = [(a.id, degree, a.atomic_number, a.formal_charge,
+              a.explicit_hydrogens, a.chiral_tag_code, a.isotope, a.atom_map,
+              a.is_aromatic, a.no_implicit, int(a.hybridization), a.radical_electrons,
+              a.cip_neighbor_order, a.cip_rank) for a, degree in zip(value.atoms, value.degrees, strict=True)]
+    bonds = [(b.id, b.begin, b.end, b.stereo_atoms, b.order_code,
+              b.direction_code, b.stereo_code, b.is_aromatic, b.is_conjugated,
+              b.cip_neighbor_order) for b in value.bonds]
+    groups = [(g.id.index, group_kind(g.kind),
+               None if g.display is None else [b.points for b in g.display.brackets],
+               [(c.bond, c.vector) for c in g.cstates], g.head_crossing_bonds,
+               g.crossing_bond_correspondence) for g in value.substance_groups]
+    stereo = [(g.id, g.write_id, int(g.kind), g.atoms, g.bonds) for g in value.stereo_groups]
     return atoms, bonds, groups, stereo
 
 
@@ -60,17 +63,17 @@ def property_value(value):
                int(ck.PropertyValueKind.UInt): "as_uint", int(ck.PropertyValueKind.IntVector): "as_int_vector",
                int(ck.PropertyValueKind.Double): "as_double", int(ck.PropertyValueKind.Bool): "as_bool",
                int(ck.PropertyValueKind.StringVector): "as_string_vector_bytes"}
-    kind = int(value.kind())
+    kind = int(value.kind)
     return kind, getattr(value, getters[kind])()
 
 
 def properties(value):
-    return (value.name(), [(key, property_value(item), value.is_prop_computed(key))
-                           for key, item in value.props().items()],
-            value.computed_prop_names(), value.sdf_data_fields(),
-            [(int(item.target()), item.name(),
-              [None if v is None else property_value(v) for v in item.values()])
-             for item in value.sdf_property_lists()])
+    return (value.name, [(key, property_value(item), value.is_prop_computed(key))
+                           for key, item in value.props.items()],
+            value.computed_prop_names, value.sdf_data_fields,
+            [(int(item.target), item.name,
+              [None if v is None else property_value(v) for v in item.values])
+             for item in value.sdf_property_lists])
 
 
 def original(value):
@@ -103,7 +106,7 @@ def snapshot(result):
          result.run_info.exclusion_variants_sha256, result.run_info.nitrate_templates_sha256,
          result.run_info.inchi_engine_version,
          tuple(getattr(result.run_info.writer_params, key) for key in
-               ("do_isomeric_smiles", "do_kekule", "canonical", "clean_stereo", "rooted_at_atom",
+               ("isomeric_smiles", "kekule", "canonical", "clean_stereo", "rooted_at_atom",
                 "all_bonds_explicit", "all_hydrogens_explicit", "include_dative_bonds",
                 "ignore_atom_map_numbers"))),
         int(result.status.tag),
@@ -258,8 +261,11 @@ def test_ordered_batch_full_payload_and_parameter_alignment():
 
 
 def test_property_string_vector_accessors_are_public():
-    assert callable(ck.PropertyValue.as_string_vector)
-    assert callable(ck.PropertyValue.as_string_vector_bytes)
+    value = ck.PropertyValue.StringVector(["alpha", "x\0y", "é"])
+    assert value.as_string_vector() == ["alpha", "x\0y", "é"]
+    assert value.as_string_vector_bytes() == [b"alpha", b"x\0y", "é".encode()]
+    with pytest.raises(ck.PropertyValueError):
+        ck.PropertyValue.Int(1).as_string_vector_bytes()
 
 
 def test_group_bearing_failure_original_snapshot_preserves_typed_kinds():
@@ -277,3 +283,24 @@ def test_group_bearing_failure_original_snapshot_preserves_typed_kinds():
     groups = topology(caught.value.original.topology)[2]
     assert [group[1] for group in groups] == [("Data", None), ("Superatom", None)]
     assert failure(caught.value)[3] is not None
+
+
+def test_projected_enums_use_shared_readonly_and_pickle_protocol():
+    for cls, name in [(ck.MsReadyStage, "Validation"),
+                      (ck.MsReadyFailureKind, "InvalidInput"),
+                      (ck.MsReadyEventKind, "GroupRewrite"),
+                      (ck.MsReadyStatusTag, "Products"),
+                      (ck.MsReadyProtonCarrierTag, "Reservoir"),
+                      (ck.MsReadyHydrogenDispositionTag, "Retained"),
+                      (ck.MsReadyAtomDispositionTag, "Excluded"),
+                      (ck.FingerprintFamily, "Morgan"),
+                      (ck.FingerprintInputStage, "Parse"),
+                      (ck.FingerprintBatchOrigin, "Generated")]:
+        member = getattr(cls, name)
+        assert cls.names[name] == member and cls.values[int(member)] == member
+        assert member.name == name and cls(int(member)) == member
+        assert pickle.loads(pickle.dumps(member)) == member
+        with pytest.raises(AttributeError):
+            setattr(cls.names, name, member)
+        with pytest.raises(TypeError):
+            operator.setitem(getattr(cls, "names"), name, member)

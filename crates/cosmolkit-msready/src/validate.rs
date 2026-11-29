@@ -472,14 +472,13 @@ mod validation_tests {
                 "case {case}"
             );
             let result = validate_input(&altered, &Default::default(), &Default::default());
-            // Aromatic N changes owner valence rounding and instead fails
-            // selected kekulization (SanitizeError::Kekulize -> OwnerError).
-            let expected = if case == 3 {
-                Kind::OwnerError
-            } else {
-                Kind::InvalidValence
-            };
-            assert_eq!(result.unwrap_err().kind, expected, "case {case}");
+            // RDKit 2026.9.2 raises AtomValenceException for aromatic N here;
+            // the properties pass runs before kekulization.
+            assert_eq!(
+                result.unwrap_err().kind,
+                Kind::InvalidValence,
+                "case {case}"
+            );
         }
     }
 

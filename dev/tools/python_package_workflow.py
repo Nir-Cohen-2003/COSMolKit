@@ -7,6 +7,7 @@ import hashlib
 import io
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -84,13 +85,15 @@ def select_artifact(directory, kind, version):
         _, _, _, tags = parse_wheel_filename(path.name)
         if not any(tag.abi == "abi3" and "linux" in tag.platform and tag.platform.endswith("x86_64") for tag in tags):
             raise ValueError(f"unexpected wheel platform or ABI: {path.name}")
+        wheel_glibc(path)
     return path
 
 
 def generate_stubs():
-    env = os.environ.copy()
-    env["PYO3_PYTHON"] = sys.executable
-    run(["cargo", "run", "-p", "cosmolkit-py", "--no-default-features", "--features", "dev-stub", "--bin", "stub_gen"], env=env)
+    run([sys.executable, ROOT / "python/build_stubs.py", "--extractor",
+         ROOT / "target/pyo3-tools/bin/pyo3-introspection"])
+    run([sys.executable, ROOT / "python/check_stubs.py"])
+    run([sys.executable, ROOT / "python/registry_check.py"])
 
 
 def build(kind):
@@ -117,7 +120,37 @@ def build(kind):
     return output
 
 
-def artifact_manifest():
+def wheel_glibc(path):
+    """Read the lowest supported glibc version from the validated wheel tags."""
+    from packaging.utils import parse_wheel_filename
+    from email.parser import BytesParser
+    from packaging.tags import parse_tag
+    _, _, _, filename_tags = parse_wheel_filename(path.name)
+    with zipfile.ZipFile(path) as archive:
+        wheel_files = [name for name in archive.namelist() if name.endswith(".dist-info/WHEEL")]
+        if len(wheel_files) != 1:
+            raise ValueError("wheel must contain exactly one WHEEL metadata file")
+        metadata = BytesParser().parsebytes(archive.read(wheel_files[0]))
+    tags = set().union(*(parse_tag(value) for value in metadata.get_all("Tag", [])))
+    if not tags or tags != filename_tags:
+        raise ValueError("wheel filename and WHEEL metadata tags differ")
+    versions = []
+    legacy = {"manylinux1": (2, 5), "manylinux2010": (2, 12), "manylinux2014": (2, 17)}
+    for tag in tags:
+        match = re.fullmatch(r"manylinux_(\d+)_(\d+)_x86_64", tag.platform)
+        if match:
+            versions.append((int(match.group(1)), int(match.group(2))))
+        else:
+            for prefix, version in legacy.items():
+                if tag.platform == f"{prefix}_x86_64":
+                    versions.append(version)
+    if not versions:
+        raise ValueError(f"wheel has no supported manylinux glibc tag: {path.name}")
+    major, minor = min(versions)
+    return f"{major}.{minor}"
+
+
+def artifact_manifest(glibc=None):
     requirements = manifest()["feature"]["dev"]["pypi-dependencies"]
     lines = ['[workspace]', 'name = "cosmolkit-artifact-tests"',
              'channels = ["conda-forge"]', 'platforms = ["linux-64"]',
@@ -126,13 +159,16 @@ def artifact_manifest():
     for name, requirement in requirements.items():
         if name not in {"numpy", "maturin"}:
             lines.append(f'{json.dumps(name)} = {json.dumps(requirement)}')
+    if glibc is not None:
+        lines.extend(['[system-requirements]',
+                      f'libc = {{ family = "glibc", version = {json.dumps(glibc)} }}'])
     return "\n".join(lines) + "\n"
 
 
 def artifact_native_digest(path, kind):
     with zipfile.ZipFile(path) as archive:
         if kind == "wheel":
-            names = [name for name in archive.namelist() if name.endswith("/cosmolkit.abi3.so")]
+            names = [name for name in archive.namelist() if name.endswith("/_native.abi3.so")]
             if len(names) != 1:
                 raise ValueError("wheel must contain exactly one native extension")
             return hashlib.sha256(archive.read(names[0])).hexdigest()
@@ -141,7 +177,7 @@ def artifact_native_digest(path, kind):
             raise ValueError("Conda archive must contain exactly one package payload")
         payload = subprocess.run(["zstd", "-d", "-c", "-q"], input=archive.read(names[0]), stdout=subprocess.PIPE, check=True).stdout
     with tarfile.open(fileobj=io.BytesIO(payload), mode="r:") as tar:
-        names = [member for member in tar.getmembers() if member.name.endswith("/cosmolkit/cosmolkit.abi3.so")]
+        names = [member for member in tar.getmembers() if member.name.endswith("/cosmolkit/_native.abi3.so")]
         if len(names) != 1:
             raise ValueError("Conda archive must contain exactly one native extension")
         stream = tar.extractfile(names[0])
@@ -163,7 +199,7 @@ def artifact_environment(path, kind):
     sha = digest(path)
     select_artifact(path.parent, kind, expected_version(kind))
     native_sha = artifact_native_digest(path, kind)
-    test_manifest = artifact_manifest()
+    test_manifest = artifact_manifest(wheel_glibc(path) if kind == "wheel" else None)
     manifest_sha = hashlib.sha256(test_manifest.encode("utf-8")).hexdigest()
     workspace = ROOT / ".pixi" / "artifact-tests" / kind / sha / manifest_sha / "verified-v1"
     workspace.mkdir(parents=True, exist_ok=True)
@@ -196,7 +232,7 @@ def artifact_environment(path, kind):
 
 IMPORT_GUARD = '''import hashlib, pathlib, sys, importlib.metadata as m
 from packaging.version import Version
-import cosmolkit, cosmolkit.cosmolkit as native, numpy
+import cosmolkit, cosmolkit._native as native, numpy
 p = pathlib.Path(cosmolkit.__file__).resolve()
 native_path = pathlib.Path(native.__file__).resolve()
 prefix = pathlib.Path(sys.prefix).resolve()
@@ -231,7 +267,7 @@ def python_tests(workspace, args):
 
 def docs(workspace):
     artifact_run(workspace, ["python", "-m", "sphinx", "-W", "--keep-going", "-E", "-b", "html",
-                             ROOT / "python/docs/source", ROOT / "python/docs/build/html"])
+                             ROOT / "docs/source", ROOT / "docs/build/html"])
 
 
 def typecheck(workspace):
@@ -252,7 +288,7 @@ def rust_checks():
         ["cargo", "test", "-p", "cosmolkit", "--release", "--features", "cap-msready,op-contracts-strict"],
         ["cargo", "test", "-p", "cosmolkit", "--release", "--no-default-features", "--features", "cap-msready,cap-batch,cap-fingerprints,cap-smiles,op-contracts-strict", "--test", "bulk_similarity"],
         ["cargo", "test", "--workspace", "--release", "--features", "cosmolkit/op-contracts-strict,cosmolkit/cap-msready"],
-        ["cargo", "test", "--workspace", "--locked", "--profile", "dev-test", "--no-fail-fast", "--exclude", "cosmolkit-parity-tests", "--exclude", "cosmolkit-parity-tests-fixed", "--features", "cosmolkit/op-contracts-strict,cosmolkit/cap-msready"],
+        ["cargo", "test", "--workspace", "--locked", "--no-fail-fast", "--exclude", "cosmolkit-parity-tests", "--features", "cosmolkit/op-contracts-strict,cosmolkit/cap-msready"],
     ]
     for command in commands:
         run(command)
