@@ -140,15 +140,44 @@ Ordinary new APIs must not require generator, runner or consumer-sample changes.
 examples; they do not enumerate business APIs. New projection protocols require
 an explicit design decision.
 
-## Build a Conda package with Pixi
+## Local artifact workflow with Pixi
 
-From the repository root, use Pixi with the `pixi-build` preview enabled:
+Run the fork's local artifact tasks from the repository root:
+
+```bash
+pixi run -e dev --locked stubs
+pixi run -e dev --locked build-conda
+pixi run -e dev --locked test-python
+pixi run -e dev --locked test-python python/tests/test_msready.py python/tests/test_bulk_similarity.py
+pixi run -e dev --locked build-wheel
+pixi run -e dev --locked test-wheel
+pixi run -e dev --locked docs
+pixi run -e dev --locked typecheck
+pixi run -e dev --locked examples
+pixi run -e dev --locked check
+```
+
+These tasks use the current native binding and introspection package generator.
+Each artifact test builds a fresh local artifact, installs that exact archive
+into a hash-addressed isolated Pixi workspace, verifies the import location and
+version, and runs the requested tests. Pytest arguments can follow `test-python`
+or `test-wheel`. Build receipts, hashes, staging outputs and consumer environment
+locks are under `.pixi/package-workflow/` and `.pixi/artifact-tests/`. Conda and
+wheel installations are isolated from one another and from the source tree.
+The wheel transport uses Pixi's local PEP 508 archive support, with pip
+`--no-deps` as a fallback inside the disposable artifact environment.
+
+For a direct local Conda build with the `pixi-build` preview enabled:
 
 ```bash
 pixi build --path pixi.toml --output-dir /tmp/cosmolkit-pixi-dist
 ```
 
-This builds a local native Conda artifact alongside the maturin wheel workflow.
-The build needs the complete Rust workspace and sibling crate sources. The
-Conda package targets linux-64 and Python 3.12 or later; its version and the
-embedded Python distribution follow the workspace package version.
+The build requires the complete Rust workspace and sibling crate sources, and
+the generated package from `python/build_stubs.py`. The Conda package targets
+linux-64 and Python 3.12 or later. Wheel, Conda and native runtime versions
+follow the integrated workspace package version. These commands produce local
+artifacts; they do not upload packages. The docs task writes
+`docs/build/html/index.html`; see [documentation development](../docs/README.md)
+and [the documentation website](../docs-web/README.md#seo-deployment-artifacts)
+for its downstream build and deployment prerequisites.

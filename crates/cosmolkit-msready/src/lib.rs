@@ -15,6 +15,7 @@ mod rules;
 mod types;
 mod validate;
 
+pub use cosmolkit_smiles::SmilesWriteParams;
 #[cfg(test)]
 use disconnect::disconnect_all_alkali_oxygen;
 pub(crate) use exclusions::match_exact_exclusions;
@@ -31,6 +32,36 @@ pub(crate) use validate::{retained_metal_states, validate_syntax};
 #[cfg(test)]
 mod profile_tests {
     use super::*;
+    #[test]
+    fn readonly_value_accessors_preserve_tagged_payloads() {
+        let carrier = MsReadyProtonCarrier::ExplicitAtom {
+            input_atom_row: 3,
+            isotope: Some(2),
+        };
+        assert_eq!(carrier.tag(), MsReadyProtonCarrierTag::ExplicitAtom);
+        assert_eq!(carrier.input_atom_row(), Some(3));
+        assert_eq!(carrier.isotope(), Some(2));
+        let disposition = MsReadyAtomDispositionKind::Excluded {
+            exclusion_indices: vec![1, 3],
+        };
+        assert_eq!(disposition.tag(), MsReadyAtomDispositionTag::Excluded);
+        assert_eq!(disposition.exclusion_indices(), Some(&[1, 3][..]));
+        let hydrogen = MsReadyHydrogenDispositionKind::RetainedIsotope {
+            output_atom_row: 4,
+            isotope: 2,
+        };
+        assert_eq!(
+            hydrogen.tag(),
+            MsReadyHydrogenDispositionTag::RetainedIsotope
+        );
+        assert_eq!(hydrogen.output_atom_row(), Some(4));
+        assert_eq!(hydrogen.isotope(), Some(2));
+        let no_products = MsReadyStatus::NoEligibleComponent;
+        assert_eq!(no_products.tag(), MsReadyStatusTag::NoEligibleComponent);
+        assert!(no_products.products().is_empty());
+        let params = MsReadyParams::default();
+        assert_eq!(params.max_edits(), params.max_edits);
+    }
     #[test]
     fn frozen_profile_and_nitrate_comparison_adaptation_are_explicit() {
         assert_eq!(PROFILE_ID, "cosmolkit_msready_v1");

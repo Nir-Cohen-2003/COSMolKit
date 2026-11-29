@@ -22,6 +22,7 @@ directly.
    io
    batch
    fingerprints
+   msready_bulk
    descriptors
    mcs
    reaction

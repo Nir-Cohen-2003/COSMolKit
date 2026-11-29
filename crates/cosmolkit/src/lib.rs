@@ -123,6 +123,12 @@ mod alignment;
 mod atom_ranking;
 #[cfg(feature = "cap-inchi")]
 mod inchi;
+#[cfg(all(
+    feature = "cap-fingerprints",
+    feature = "cap-smiles",
+    feature = "cap-batch"
+))]
+mod bulk_similarity;
 #[cfg(feature = "cap-matrices")]
 mod matrices;
 mod molecule;
@@ -151,16 +157,35 @@ pub use inchi::{
     InchiDiagnostic, InchiDiagnosticLevel, InchiReadParams, InchiResult, InchiWriteParams,
     inchi_to_key,
 };
+#[cfg(all(
+    feature = "cap-fingerprints",
+    feature = "cap-smiles",
+    feature = "cap-batch"
+))]
+pub use bulk_similarity::{
+    BulkSimilarityError, BulkSimilarityParams, BulkSimilaritySummary,
+    FingerprintBatchMetadata, FingerprintBatchOrigin, FingerprintConfig, FingerprintFamily,
+    FingerprintInputCause, FingerprintInputFailure, FingerprintInputStage, SimilarityTile,
+    cross_similarity, cross_similarity_smiles,
+};
 #[cfg(feature = "cap-msready")]
 mod msready;
 #[cfg(feature = "cap-msready")]
 pub use cosmolkit_msready::{
-    MsReadyAtomDisposition, MsReadyAtomDispositionKind, MsReadyCompositionEntry, MsReadyEvent,
-    MsReadyEventKind, MsReadyExclusion, MsReadyFailure, MsReadyFailureEvidence, MsReadyFailureKind,
-    MsReadyHydrogenDisposition, MsReadyHydrogenDispositionKind, MsReadyIdentifierDiagnostics,
+    MsReadyAtomDisposition, MsReadyAtomDispositionKind, MsReadyAtomDispositionTag,
+    MsReadyCompositionEntry, MsReadyEvent, MsReadyEventKind, MsReadyExclusion, MsReadyFailure,
+    MsReadyFailureEvidence, MsReadyFailureKind, MsReadyHydrogenDisposition,
+    MsReadyHydrogenDispositionKind, MsReadyHydrogenDispositionTag, MsReadyIdentifierDiagnostics,
     MsReadyInputLink, MsReadyLocation, MsReadyOrigin, MsReadyOriginal, MsReadyParams,
-    MsReadyProduct, MsReadyProtonCarrier, MsReadyResult, MsReadyRunInfo, MsReadyStage,
-    MsReadyStatus, MsReadyWarning,
+    MsReadyProduct, MsReadyProtonCarrier, MsReadyProtonCarrierTag, MsReadyResult, MsReadyRunInfo,
+    MsReadyStage, MsReadyStatus, MsReadyStatusTag, MsReadyWarning,
+};
+#[cfg(feature = "cap-msready")]
+pub use msready::msready_from_smiles;
+#[cfg(all(feature = "cap-msready", feature = "cap-batch"))]
+pub use msready::{
+    MsReadyBatchInputParams, MsReadyBatchParams, MsReadyBatchRecord, MsReadyBatchResult,
+    msready_from_smiles_list,
 };
 #[cfg(feature = "cap-reaction")]
 mod reaction;
@@ -307,7 +332,8 @@ pub use binding_contract::{
     BindingContractEntry, BindingConvenienceContract, BindingDefault, BindingItem,
     BindingJavascriptProjection, BindingKeywordContract, BindingKind, BindingOwner,
     BindingParameterContract, BindingPropertyAccess, BindingPropertyContract,
-    BindingPythonAdapterContract, BindingReceiver, BindingTypeRole, FunctionStatus, StateModel,
+    BindingPythonAdapterContract, BindingPythonOutputTransport, BindingPythonOutputTransportKind,
+    BindingReceiver, BindingTypeRole, FunctionStatus, StateModel,
 };
 #[cfg(feature = "cap-bio")]
 mod bio;

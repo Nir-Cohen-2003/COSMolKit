@@ -79,7 +79,7 @@ cap-depict = ["dep:cosmolkit-search", "dep:cosmolkit-depict", "cosmolkit-io?/dep
 cap-descriptors = ["dep:cosmolkit-search", "dep:cosmolkit-descriptors", "dep:cosmolkit-core"]
 # Avalon uses stereo MOL conversion, including writer-local coordinates.
 # This internal dependency does not select the public cap-depict APIs.
-cap-fingerprints = ["dep:cosmolkit-depict", "dep:cosmolkit-search", "dep:cosmolkit-smiles", "dep:cosmolkit-fingerprints", "dep:cosmolkit-core", "cap-io", "cosmolkit-io/depict"]
+cap-fingerprints = ["dep:serde_json", "dep:cosmolkit-depict", "dep:cosmolkit-search", "dep:cosmolkit-smiles", "dep:cosmolkit-fingerprints", "dep:cosmolkit-core", "cap-io", "cosmolkit-io/depict"]
 cap-forcefields = ["dep:cosmolkit-search", "dep:cosmolkit-forcefields", "dep:cosmolkit-core"]
 cap-hashing = ["dep:cosmolkit-fingerprints", "dep:cosmolkit-core"]
 cap-inchi = ["dep:cosmolkit-inchi", "dep:cosmolkit-core"]
@@ -103,6 +103,7 @@ cap-aromaticity = ["dep:cosmolkit-core"]
 cap-sanitize = ["dep:cosmolkit-core"]
 
 [dependencies]
+serde_json = { version = "1", optional = true, features = ["float_roundtrip"] }
 num-bigint = { workspace = true, optional = true }
 cosmolkit-model = { version = "0.6.4", path = "../cosmolkit-model" }
 cosmolkit-macros = { version = "0.6.4", path = "../cosmolkit-macros" }
@@ -384,3 +385,7 @@ required-features = ["cap-msready", "cap-smiles"]
 [[example]]
 name = "msready"
 required-features = ["cap-smiles", "cap-msready"]
+
+[[test]]
+name = "bulk_similarity"
+required-features = ["cap-fingerprints", "cap-smiles", "cap-batch"]

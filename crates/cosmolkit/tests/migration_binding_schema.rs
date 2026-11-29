@@ -280,3 +280,72 @@ fn uff_conformer_binding_schema_has_the_exact_order_and_compiled_shapes() {
     assert_eq!(params.vdw_threshold.to_bits(), 10.0_f64.to_bits());
     assert!(params.ignore_interfragment_interactions);
 }
+
+#[test]
+fn native_bulk_output_transport_is_typed_and_capability_gated() {
+    use cosmolkit::BindingPythonOutputTransportKind;
+    let registered = BINDING_CONTRACT
+        .iter()
+        .find(|row| row.semantic_id == "module.cross_similarity");
+    assert_eq!(
+        registered.is_some(),
+        cfg!(all(
+            feature = "cap-fingerprints",
+            feature = "cap-smiles",
+            feature = "cap-batch"
+        ))
+    );
+    if let Some(row) = registered {
+        let callable = row.callable.unwrap();
+        let transport = callable.python_output_transport.unwrap();
+        assert_eq!(transport.kind, BindingPythonOutputTransportKind::Float32C2d);
+        assert_eq!(
+            (
+                transport.rust_parameter,
+                transport.python_parameter,
+                transport.python_result,
+                transport.python_attribute
+            ),
+            ("output", "out", "BulkSimilarityResult", "scores")
+        );
+        assert!(transport.none_allocates);
+        assert!(
+            compact(callable.parameters.last().unwrap().type_name)
+                .contains("FnMut(&crate::SimilarityTile)->Result<(),crate::BulkSimilarityError>")
+        );
+        assert_eq!(
+            compact(callable.output_type),
+            "crate::BulkSimilaritySummary"
+        );
+        assert_eq!(
+            callable.error_type.map(compact).as_deref(),
+            Some("crate::BulkSimilarityError")
+        );
+    }
+    let convenience = BINDING_CONTRACT
+        .iter()
+        .find(|row| row.semantic_id == "module.cross_similarity_smiles");
+    assert_eq!(convenience.is_some(), registered.is_some());
+    if let Some(row) = convenience {
+        assert_eq!(
+            row.callable.unwrap().python_output_transport,
+            registered
+                .unwrap()
+                .callable
+                .unwrap()
+                .python_output_transport
+        );
+    }
+    for row in BINDING_CONTRACT.iter().filter(|row| {
+        row.semantic_id != "module.cross_similarity"
+            && row.semantic_id != "module.cross_similarity_smiles"
+    }) {
+        if let Some(callable) = row.callable {
+            assert!(
+                callable.python_output_transport.is_none(),
+                "{}",
+                row.semantic_id
+            );
+        }
+    }
+}

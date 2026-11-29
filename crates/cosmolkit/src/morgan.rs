@@ -157,7 +157,7 @@ fn prepare_configured_morgan_read_input<'a>(
 /// `FeaturePatterns` owns the already-built query graphs. The facade passes
 /// their borrowed slice to the canonical fingerprint owner without parsing or
 /// replacing those values.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, PartialEq)]
 pub enum MorganInvariants {
     /// Use the source connectivity invariant generator.
     Connectivity,
@@ -165,6 +165,25 @@ pub enum MorganInvariants {
     Features,
     /// Match the provided query graphs as feature patterns.
     FeaturePatterns(Vec<QueryGraph>),
+}
+
+impl Clone for MorganInvariants {
+    fn clone(&self) -> Self {
+        match self {
+            Self::Connectivity => Self::Connectivity,
+            Self::Features => Self::Features,
+            Self::FeaturePatterns(patterns) => {
+                Self::FeaturePatterns(patterns.iter().map(QueryGraph::copy_stored_state).collect())
+            }
+        }
+    }
+}
+
+impl MorganInvariants {
+    /// Uses the supplied detached query graphs as feature-invariant patterns.
+    pub fn feature_patterns(patterns: Vec<QueryGraph>) -> Self {
+        Self::FeaturePatterns(patterns)
+    }
 }
 
 /// Configuration shared by the four read-only Morgan fingerprint methods.
@@ -184,6 +203,8 @@ pub struct MorganFingerprintParams {
     pub custom_atom_invariants: Option<Vec<u32>>,
     /// Optional caller-supplied bond invariants.
     pub custom_bond_invariants: Option<Vec<u32>>,
+    /// Source conformer identifier.
+    pub conformer_id: i32,
     /// Atom invariant generation policy.
     #[configuration(none_default)]
     pub invariants: MorganInvariants,
@@ -211,6 +232,7 @@ impl From<(MorganGeneratorParams, crate::MorganCallParams)> for MorganFingerprin
             ignore_atoms: call.ignore_atoms,
             custom_atom_invariants: call.custom_atom_invariants,
             custom_bond_invariants: call.custom_bond_invariants,
+            conformer_id: -1,
             invariants: MorganInvariants::Connectivity,
         }
     }
@@ -250,7 +272,7 @@ impl Molecule {
             ignore_atoms: params.ignore_atoms.as_deref(),
             custom_atom_invariants: params.custom_atom_invariants.as_deref(),
             custom_bond_invariants: params.custom_bond_invariants.as_deref(),
-            conformer_id: -1,
+            conformer_id: params.conformer_id,
         };
         let invariants = match &params.invariants {
             MorganInvariants::Connectivity => MorganAtomInvariants::Connectivity,
@@ -289,7 +311,7 @@ impl Molecule {
             ignore_atoms: params.ignore_atoms.as_deref(),
             custom_atom_invariants: params.custom_atom_invariants.as_deref(),
             custom_bond_invariants: params.custom_bond_invariants.as_deref(),
-            conformer_id: -1,
+            conformer_id: params.conformer_id,
         };
         let invariants = match &params.invariants {
             MorganInvariants::Connectivity => MorganAtomInvariants::Connectivity,
@@ -328,7 +350,7 @@ impl Molecule {
             ignore_atoms: params.ignore_atoms.as_deref(),
             custom_atom_invariants: params.custom_atom_invariants.as_deref(),
             custom_bond_invariants: params.custom_bond_invariants.as_deref(),
-            conformer_id: -1,
+            conformer_id: params.conformer_id,
         };
         let invariants = match &params.invariants {
             MorganInvariants::Connectivity => MorganAtomInvariants::Connectivity,
@@ -367,7 +389,7 @@ impl Molecule {
             ignore_atoms: params.ignore_atoms.as_deref(),
             custom_atom_invariants: params.custom_atom_invariants.as_deref(),
             custom_bond_invariants: params.custom_bond_invariants.as_deref(),
-            conformer_id: -1,
+            conformer_id: params.conformer_id,
         };
         let invariants = match &params.invariants {
             MorganInvariants::Connectivity => MorganAtomInvariants::Connectivity,

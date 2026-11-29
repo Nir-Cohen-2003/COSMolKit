@@ -141,6 +141,11 @@ exception propagation through the registered matching methods, parameter
 objects, keywords and declared aliases. A callable annotation alone is not
 sufficient.
 
+The fork also retains its local Pixi artifact workflow for building and testing
+exact wheel and Conda archives in isolated consumer environments. See
+[Python development](../python/dev.md#local-artifact-workflow-with-pixi).
+These artifact checks supplement the validation commands above.
+
 ## Domain designs and protocols
 
 - [Double formatting](./double_formatting_contract.md): approved Boost-compatible pure-Rust binary64 string conversion and its validation boundary.

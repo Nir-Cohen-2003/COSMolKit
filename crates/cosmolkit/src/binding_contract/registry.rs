@@ -2515,6 +2515,8 @@ binding_contract! {
             feature: "cap-fingerprints", status: experimental, role: parameter_selector,
         },
         #[cfg(feature = "cap-fingerprints")]
+        { semantic_id: "MorganInvariants.feature_patterns", item: callable, owner: type_, rust: crate::MorganInvariants::feature_patterns, python: "feature_patterns", javascript: "featurePatterns", feature: "cap-fingerprints", status: native, kind: static_, parameters: [{name: patterns, type: Vec<crate::QueryGraph>, default: required}], output: crate::MorganInvariants, error: none, state: value_returning, operation: none, signature: fn(Vec<crate::QueryGraph>) -> crate::MorganInvariants },
+        #[cfg(feature = "cap-fingerprints")]
         {
             semantic_id: "types.MorganFingerprintParams", item: type, owner: type_,
             rust: crate::MorganFingerprintParams, python: "MorganFingerprintParams", javascript: "MorganFingerprintParams",
@@ -4541,6 +4543,24 @@ binding_contract! {
             signature: for<'a> fn(
                 &'a crate::PropertyValue,
             ) -> Result<&'a [i32], crate::PropertyValueError>,
+        },
+        {
+            semantic_id: "PropertyValue.as_string_vector",
+            item: callable, owner: type_, rust: crate::PropertyValue::as_string_vector,
+            python: "as_string_vector", javascript: "asStringVector",
+            feature: "runtime", status: experimental, kind: instance, parameters: [],
+            output: &[crate::PropertyText], error: crate::PropertyValueError,
+            state: read_only, operation: none,
+            signature: for<'a> fn(&'a crate::PropertyValue) -> Result<&'a [crate::PropertyText], crate::PropertyValueError>,
+        },
+        {
+            semantic_id: "PropertyValue.as_string_vector_bytes",
+            item: callable, owner: type_, rust: crate::PropertyValue::as_string_vector_bytes,
+            python: "as_string_vector_bytes", javascript: "asStringVectorBytes",
+            feature: "runtime", status: experimental, kind: instance, parameters: [],
+            output: Vec<&[u8]>, error: crate::PropertyValueError,
+            state: read_only, operation: none,
+            signature: for<'a> fn(&'a crate::PropertyValue) -> Result<Vec<&'a [u8]>, crate::PropertyValueError>,
         },
         {
             semantic_id: "PropertyValue.as_double",
@@ -13665,84 +13685,98 @@ binding_contract! {
             semantic_id: "types.MsReadyLocation", item: type, owner: type_,
             rust: crate::MsReadyLocation, python: "MsReadyLocation", javascript: "MsReadyLocation",
             feature: "cap-msready", status: native, role: result,
+            properties: [{ name: input_component, rust: crate::MsReadyLocation::input_component, signature: for<'a> fn(&'a crate::MsReadyLocation) -> Option<usize> }, { name: component_index, rust: crate::MsReadyLocation::component_index, signature: for<'a> fn(&'a crate::MsReadyLocation) -> Option<usize> }, { name: rule_id, rust: crate::MsReadyLocation::rule_id, signature: for<'a> fn(&'a crate::MsReadyLocation) -> Option<&'a str> }, { name: atom_indices, rust: crate::MsReadyLocation::atom_indices, signature: for<'a> fn(&'a crate::MsReadyLocation) -> &'a [usize] }, { name: bond_indices, rust: crate::MsReadyLocation::bond_indices, signature: for<'a> fn(&'a crate::MsReadyLocation) -> &'a [usize] }, { name: owner_category, rust: crate::MsReadyLocation::owner_category, signature: for<'a> fn(&'a crate::MsReadyLocation) -> Option<&'a str> }],
         },
         #[cfg(feature = "cap-msready")]
         {
             semantic_id: "types.MsReadyInputLink", item: type, owner: type_,
             rust: crate::MsReadyInputLink, python: "MsReadyInputLink", javascript: "MsReadyInputLink",
             feature: "cap-msready", status: native, role: result,
+            properties: [{ name: record_id, rust: crate::MsReadyInputLink::record_id, signature: for<'a> fn(&'a crate::MsReadyInputLink) -> Option<&'a str> }, { name: original_smiles, rust: crate::MsReadyInputLink::original_smiles, signature: for<'a> fn(&'a crate::MsReadyInputLink) -> Option<&'a str> }, { name: source_smiles, rust: crate::MsReadyInputLink::source_smiles, signature: for<'a> fn(&'a crate::MsReadyInputLink) -> Option<&'a str> }],
         },
         #[cfg(feature = "cap-msready")]
         {
             semantic_id: "types.MsReadyFailure", item: type, owner: type_,
             rust: crate::MsReadyFailure, python: "MsReadyFailure", javascript: "MsReadyFailure",
             feature: "cap-msready", status: native, role: error,
+            properties: [{ name: kind, rust: crate::MsReadyFailure::kind, signature: for<'a> fn(&'a crate::MsReadyFailure) -> crate::MsReadyFailureKind }, { name: stage, rust: crate::MsReadyFailure::stage, signature: for<'a> fn(&'a crate::MsReadyFailure) -> crate::MsReadyStage }, { name: context, rust: crate::MsReadyFailure::context, signature: for<'a> fn(&'a crate::MsReadyFailure) -> &'a str }, { name: original, rust: crate::MsReadyFailure::original, signature: for<'a> fn(&'a crate::MsReadyFailure) -> Option<&'a crate::MsReadyOriginal> }, { name: evidence, rust: crate::MsReadyFailure::evidence, signature: for<'a> fn(&'a crate::MsReadyFailure) -> &'a crate::MsReadyFailureEvidence }],
         },
         #[cfg(feature = "cap-msready")]
         {
             semantic_id: "types.MsReadyFailureEvidence", item: type, owner: type_,
             rust: crate::MsReadyFailureEvidence, python: "MsReadyFailureEvidence", javascript: "MsReadyFailureEvidence",
             feature: "cap-msready", status: native, role: error,
+            properties: [{ name: input_link, rust: crate::MsReadyFailureEvidence::input_link, signature: for<'a> fn(&'a crate::MsReadyFailureEvidence) -> &'a crate::MsReadyInputLink }, { name: location, rust: crate::MsReadyFailureEvidence::location, signature: for<'a> fn(&'a crate::MsReadyFailureEvidence) -> &'a crate::MsReadyLocation }, { name: exclusions, rust: crate::MsReadyFailureEvidence::exclusions, signature: for<'a> fn(&'a crate::MsReadyFailureEvidence) -> &'a [crate::MsReadyExclusion] }, { name: events, rust: crate::MsReadyFailureEvidence::events, signature: for<'a> fn(&'a crate::MsReadyFailureEvidence) -> &'a [crate::MsReadyEvent] }, { name: warnings, rust: crate::MsReadyFailureEvidence::warnings, signature: for<'a> fn(&'a crate::MsReadyFailureEvidence) -> &'a [crate::MsReadyWarning] }],
         },
         #[cfg(feature = "cap-msready")]
         {
             semantic_id: "types.MsReadyParams", item: type, owner: type_,
             rust: crate::MsReadyParams, python: "MsReadyParams", javascript: "MsReadyParams",
             feature: "cap-msready", status: native, role: parameter,
+            properties: [{ name: record_id, rust: crate::MsReadyParams::record_id, signature: for<'a> fn(&'a crate::MsReadyParams) -> Option<&'a str> }, { name: original_smiles, rust: crate::MsReadyParams::original_smiles, signature: for<'a> fn(&'a crate::MsReadyParams) -> Option<&'a str> }, { name: max_edits, rust: crate::MsReadyParams::max_edits, signature: for<'a> fn(&'a crate::MsReadyParams) -> usize }, { name: max_matches_per_sweep, rust: crate::MsReadyParams::max_matches_per_sweep, signature: for<'a> fn(&'a crate::MsReadyParams) -> usize }],
         },
         #[cfg(feature = "cap-msready")]
         {
             semantic_id: "types.MsReadyOriginal", item: type, owner: type_,
             rust: crate::MsReadyOriginal, python: "MsReadyOriginal", javascript: "MsReadyOriginal",
             feature: "cap-msready", status: native, role: result,
+            properties: [{ name: topology, rust: crate::MsReadyOriginal::topology, signature: for<'a> fn(&'a crate::MsReadyOriginal) -> &'a crate::TopologyBlock }, { name: properties, rust: crate::MsReadyOriginal::properties, signature: for<'a> fn(&'a crate::MsReadyOriginal) -> &'a crate::MoleculeProperties }],
         },
         #[cfg(feature = "cap-msready")]
         {
             semantic_id: "types.MsReadyRunInfo", item: type, owner: type_,
             rust: crate::MsReadyRunInfo, python: "MsReadyRunInfo", javascript: "MsReadyRunInfo",
             feature: "cap-msready", status: native, role: result,
+            properties: [{ name: profile_id, rust: crate::MsReadyRunInfo::profile_id, signature: for<'a> fn(&'a crate::MsReadyRunInfo) -> &'static str }, { name: profile_version, rust: crate::MsReadyRunInfo::profile_version, signature: for<'a> fn(&'a crate::MsReadyRunInfo) -> &'static str }, { name: behavior, rust: crate::MsReadyRunInfo::behavior, signature: for<'a> fn(&'a crate::MsReadyRunInfo) -> &'static str }, { name: rule_sha256, rust: crate::MsReadyRunInfo::rule_sha256, signature: for<'a> fn(&'a crate::MsReadyRunInfo) -> &'static str }, { name: exclusion_sha256, rust: crate::MsReadyRunInfo::exclusion_sha256, signature: for<'a> fn(&'a crate::MsReadyRunInfo) -> &'static str }, { name: exclusion_variants_sha256, rust: crate::MsReadyRunInfo::exclusion_variants_sha256, signature: for<'a> fn(&'a crate::MsReadyRunInfo) -> &'static str }, { name: nitrate_templates_sha256, rust: crate::MsReadyRunInfo::nitrate_templates_sha256, signature: for<'a> fn(&'a crate::MsReadyRunInfo) -> &'static str }, { name: inchi_engine_version, rust: crate::MsReadyRunInfo::inchi_engine_version, signature: for<'a> fn(&'a crate::MsReadyRunInfo) -> &'static str }, { name: writer_params, rust: crate::MsReadyRunInfo::writer_params, signature: for<'a> fn(&'a crate::MsReadyRunInfo) -> &'a cosmolkit_msready::SmilesWriteParams }],
         },
         #[cfg(feature = "cap-msready")]
         {
             semantic_id: "types.MsReadyResult", item: type, owner: type_,
             rust: crate::MsReadyResult, python: "MsReadyResult", javascript: "MsReadyResult",
             feature: "cap-msready", status: native, role: result,
+            properties: [{ name: products, rust: crate::MsReadyResult::products, signature: for<'a> fn(&'a crate::MsReadyResult) -> &'a [crate::MsReadyProduct] }, { name: original, rust: crate::MsReadyResult::original, signature: for<'a> fn(&'a crate::MsReadyResult) -> &'a crate::MsReadyOriginal }, { name: input_link, rust: crate::MsReadyResult::input_link, signature: for<'a> fn(&'a crate::MsReadyResult) -> &'a crate::MsReadyInputLink }, { name: run_info, rust: crate::MsReadyResult::run_info, signature: for<'a> fn(&'a crate::MsReadyResult) -> &'a crate::MsReadyRunInfo }, { name: status, rust: crate::MsReadyResult::status, signature: for<'a> fn(&'a crate::MsReadyResult) -> &'a crate::MsReadyStatus }, { name: exclusions, rust: crate::MsReadyResult::exclusions, signature: for<'a> fn(&'a crate::MsReadyResult) -> &'a [crate::MsReadyExclusion] }, { name: events, rust: crate::MsReadyResult::events, signature: for<'a> fn(&'a crate::MsReadyResult) -> &'a [crate::MsReadyEvent] }, { name: warnings, rust: crate::MsReadyResult::warnings, signature: for<'a> fn(&'a crate::MsReadyResult) -> &'a [crate::MsReadyWarning] }, { name: atom_dispositions, rust: crate::MsReadyResult::atom_dispositions, signature: for<'a> fn(&'a crate::MsReadyResult) -> &'a [crate::MsReadyAtomDisposition] }],
         },
         #[cfg(feature = "cap-msready")]
         {
             semantic_id: "types.MsReadyStatus", item: type, owner: type_,
             rust: crate::MsReadyStatus, python: "MsReadyStatus", javascript: "MsReadyStatus",
             feature: "cap-msready", status: native, role: result,
+            properties: [{name: tag, rust: crate::MsReadyStatus::tag, signature: for<'a> fn(&'a crate::MsReadyStatus) -> crate::MsReadyStatusTag}, {name: products, rust: crate::MsReadyStatus::products, signature: for<'a> fn(&'a crate::MsReadyStatus) -> &'a [crate::MsReadyProduct]}],
         },
         #[cfg(feature = "cap-msready")]
         {
             semantic_id: "types.MsReadyProduct", item: type, owner: type_,
             rust: crate::MsReadyProduct, python: "MsReadyProduct", javascript: "MsReadyProduct",
             feature: "cap-msready", status: native, role: result,
+            properties: [{ name: topology, rust: crate::MsReadyProduct::topology, signature: for<'a> fn(&'a crate::MsReadyProduct) -> &'a crate::TopologyBlock }, { name: canonical_smiles, rust: crate::MsReadyProduct::canonical_smiles, signature: for<'a> fn(&'a crate::MsReadyProduct) -> &'a str }, { name: inchi, rust: crate::MsReadyProduct::inchi, signature: for<'a> fn(&'a crate::MsReadyProduct) -> &'a str }, { name: inchi_key, rust: crate::MsReadyProduct::inchi_key, signature: for<'a> fn(&'a crate::MsReadyProduct) -> &'a str }, { name: identifier, rust: crate::MsReadyProduct::identifier, signature: for<'a> fn(&'a crate::MsReadyProduct) -> &'a crate::MsReadyIdentifierDiagnostics }, { name: formula, rust: crate::MsReadyProduct::formula, signature: for<'a> fn(&'a crate::MsReadyProduct) -> &'a str }, { name: isotope_composition, rust: crate::MsReadyProduct::isotope_composition, signature: for<'a> fn(&'a crate::MsReadyProduct) -> &'a [crate::MsReadyCompositionEntry] }, { name: formal_charge, rust: crate::MsReadyProduct::formal_charge, signature: for<'a> fn(&'a crate::MsReadyProduct) -> i32 }, { name: neutral_atom_mass, rust: crate::MsReadyProduct::neutral_atom_mass, signature: for<'a> fn(&'a crate::MsReadyProduct) -> f64 }, { name: origins, rust: crate::MsReadyProduct::origins, signature: for<'a> fn(&'a crate::MsReadyProduct) -> &'a [crate::MsReadyOrigin] }, { name: multiplicity, rust: crate::MsReadyProduct::multiplicity, signature: for<'a> fn(&'a crate::MsReadyProduct) -> usize }],
         },
         #[cfg(feature = "cap-msready")]
         {
             semantic_id: "types.MsReadyIdentifierDiagnostics", item: type, owner: type_,
             rust: crate::MsReadyIdentifierDiagnostics, python: "MsReadyIdentifierDiagnostics", javascript: "MsReadyIdentifierDiagnostics",
             feature: "cap-msready", status: native, role: result,
+            properties: [{ name: engine_version, rust: crate::MsReadyIdentifierDiagnostics::engine_version, signature: for<'a> fn(&'a crate::MsReadyIdentifierDiagnostics) -> &'static str }, { name: return_code, rust: crate::MsReadyIdentifierDiagnostics::return_code, signature: for<'a> fn(&'a crate::MsReadyIdentifierDiagnostics) -> i32 }, { name: message, rust: crate::MsReadyIdentifierDiagnostics::message, signature: for<'a> fn(&'a crate::MsReadyIdentifierDiagnostics) -> &'a [u8] }, { name: log, rust: crate::MsReadyIdentifierDiagnostics::log, signature: for<'a> fn(&'a crate::MsReadyIdentifierDiagnostics) -> &'a [u8] }, { name: diagnostics, rust: crate::MsReadyIdentifierDiagnostics::diagnostics, signature: for<'a> fn(&'a crate::MsReadyIdentifierDiagnostics) -> &'a [String] }],
         },
         #[cfg(feature = "cap-msready")]
         {
             semantic_id: "types.MsReadyCompositionEntry", item: type, owner: type_,
             rust: crate::MsReadyCompositionEntry, python: "MsReadyCompositionEntry", javascript: "MsReadyCompositionEntry",
             feature: "cap-msready", status: native, role: result,
+            properties: [{ name: atomic_number, rust: crate::MsReadyCompositionEntry::atomic_number, signature: for<'a> fn(&'a crate::MsReadyCompositionEntry) -> u8 }, { name: isotope, rust: crate::MsReadyCompositionEntry::isotope, signature: for<'a> fn(&'a crate::MsReadyCompositionEntry) -> Option<u16> }, { name: count, rust: crate::MsReadyCompositionEntry::count, signature: for<'a> fn(&'a crate::MsReadyCompositionEntry) -> u32 }],
         },
         #[cfg(feature = "cap-msready")]
         {
             semantic_id: "types.MsReadyOrigin", item: type, owner: type_,
             rust: crate::MsReadyOrigin, python: "MsReadyOrigin", javascript: "MsReadyOrigin",
             feature: "cap-msready", status: native, role: result,
+            properties: [{ name: input_component, rust: crate::MsReadyOrigin::input_component, signature: for<'a> fn(&'a crate::MsReadyOrigin) -> usize }, { name: component_index, rust: crate::MsReadyOrigin::component_index, signature: for<'a> fn(&'a crate::MsReadyOrigin) -> usize }, { name: final_component_index, rust: crate::MsReadyOrigin::final_component_index, signature: for<'a> fn(&'a crate::MsReadyOrigin) -> usize }, { name: atom_indices, rust: crate::MsReadyOrigin::atom_indices, signature: for<'a> fn(&'a crate::MsReadyOrigin) -> &'a [usize] }, { name: bond_indices, rust: crate::MsReadyOrigin::bond_indices, signature: for<'a> fn(&'a crate::MsReadyOrigin) -> &'a [usize] }, { name: topology_mapping, rust: crate::MsReadyOrigin::topology_mapping, signature: for<'a> fn(&'a crate::MsReadyOrigin) -> &'a crate::TopologyMapping }, { name: hydrogen_dispositions, rust: crate::MsReadyOrigin::hydrogen_dispositions, signature: for<'a> fn(&'a crate::MsReadyOrigin) -> &'a [crate::MsReadyHydrogenDisposition] }],
         },
         #[cfg(feature = "cap-msready")]
         {
             semantic_id: "types.MsReadyExclusion", item: type, owner: type_,
             rust: crate::MsReadyExclusion, python: "MsReadyExclusion", javascript: "MsReadyExclusion",
             feature: "cap-msready", status: native, role: result,
+            properties: [{ name: source_id, rust: crate::MsReadyExclusion::source_id, signature: for<'a> fn(&'a crate::MsReadyExclusion) -> &'a str }, { name: source_sha256, rust: crate::MsReadyExclusion::source_sha256, signature: for<'a> fn(&'a crate::MsReadyExclusion) -> &'static str }, { name: source_field, rust: crate::MsReadyExclusion::source_field, signature: for<'a> fn(&'a crate::MsReadyExclusion) -> &'a str }, { name: template_id, rust: crate::MsReadyExclusion::template_id, signature: for<'a> fn(&'a crate::MsReadyExclusion) -> Option<&'a str> }, { name: adaptation_id, rust: crate::MsReadyExclusion::adaptation_id, signature: for<'a> fn(&'a crate::MsReadyExclusion) -> Option<&'a str> }, { name: comparison_only, rust: crate::MsReadyExclusion::comparison_only, signature: for<'a> fn(&'a crate::MsReadyExclusion) -> bool }, { name: matched_formula, rust: crate::MsReadyExclusion::matched_formula, signature: for<'a> fn(&'a crate::MsReadyExclusion) -> &'a str }, { name: matched_formal_charge, rust: crate::MsReadyExclusion::matched_formal_charge, signature: for<'a> fn(&'a crate::MsReadyExclusion) -> i32 }, { name: origin, rust: crate::MsReadyExclusion::origin, signature: for<'a> fn(&'a crate::MsReadyExclusion) -> &'a crate::MsReadyOrigin }, { name: atom_mappings, rust: crate::MsReadyExclusion::atom_mappings, signature: for<'a> fn(&'a crate::MsReadyExclusion) -> &'a [Vec<usize>] }, { name: folded_hydrogen_mappings, rust: crate::MsReadyExclusion::folded_hydrogen_mappings, signature: for<'a> fn(&'a crate::MsReadyExclusion) -> &'a [(usize, usize)] }, { name: reason, rust: crate::MsReadyExclusion::reason, signature: for<'a> fn(&'a crate::MsReadyExclusion) -> &'static str }],
         },
         #[cfg(feature = "cap-msready")]
         {
@@ -13755,42 +13789,49 @@ binding_contract! {
             semantic_id: "types.MsReadyProtonCarrier", item: type, owner: type_,
             rust: crate::MsReadyProtonCarrier, python: "MsReadyProtonCarrier", javascript: "MsReadyProtonCarrier",
             feature: "cap-msready", status: native, role: result,
+            properties: [{name: tag, rust: crate::MsReadyProtonCarrier::tag, signature: for<'a> fn(&'a crate::MsReadyProtonCarrier) -> crate::MsReadyProtonCarrierTag}, {name: input_atom_row, rust: crate::MsReadyProtonCarrier::input_atom_row, signature: for<'a> fn(&'a crate::MsReadyProtonCarrier) -> Option<usize>}, {name: isotope, rust: crate::MsReadyProtonCarrier::isotope, signature: for<'a> fn(&'a crate::MsReadyProtonCarrier) -> Option<u16>}],
         },
         #[cfg(feature = "cap-msready")]
         {
             semantic_id: "types.MsReadyEvent", item: type, owner: type_,
             rust: crate::MsReadyEvent, python: "MsReadyEvent", javascript: "MsReadyEvent",
             feature: "cap-msready", status: native, role: result,
+            properties: [{ name: kind, rust: crate::MsReadyEvent::kind, signature: for<'a> fn(&'a crate::MsReadyEvent) -> &'a crate::MsReadyEventKind }, { name: stage, rust: crate::MsReadyEvent::stage, signature: for<'a> fn(&'a crate::MsReadyEvent) -> crate::MsReadyStage }, { name: rule_id, rust: crate::MsReadyEvent::rule_id, signature: for<'a> fn(&'a crate::MsReadyEvent) -> &'a str }, { name: appearance_order, rust: crate::MsReadyEvent::appearance_order, signature: for<'a> fn(&'a crate::MsReadyEvent) -> Option<usize> }, { name: location, rust: crate::MsReadyEvent::location, signature: for<'a> fn(&'a crate::MsReadyEvent) -> &'a crate::MsReadyLocation }, { name: donor_input_row, rust: crate::MsReadyEvent::donor_input_row, signature: for<'a> fn(&'a crate::MsReadyEvent) -> Option<usize> }, { name: acceptor_input_row, rust: crate::MsReadyEvent::acceptor_input_row, signature: for<'a> fn(&'a crate::MsReadyEvent) -> Option<usize> }, { name: carrier, rust: crate::MsReadyEvent::carrier, signature: for<'a> fn(&'a crate::MsReadyEvent) -> &'a crate::MsReadyProtonCarrier }, { name: delta_hydrogens, rust: crate::MsReadyEvent::delta_hydrogens, signature: for<'a> fn(&'a crate::MsReadyEvent) -> i32 }, { name: delta_charge, rust: crate::MsReadyEvent::delta_charge, signature: for<'a> fn(&'a crate::MsReadyEvent) -> i32 }, { name: atom_charge_deltas, rust: crate::MsReadyEvent::atom_charge_deltas, signature: for<'a> fn(&'a crate::MsReadyEvent) -> &'a [(usize, i8)] }, { name: hydrogen_counts_before, rust: crate::MsReadyEvent::hydrogen_counts_before, signature: for<'a> fn(&'a crate::MsReadyEvent) -> &'a [(usize, u32)] }, { name: radical_electrons_before, rust: crate::MsReadyEvent::radical_electrons_before, signature: for<'a> fn(&'a crate::MsReadyEvent) -> Option<u8> }, { name: radical_electrons_after, rust: crate::MsReadyEvent::radical_electrons_after, signature: for<'a> fn(&'a crate::MsReadyEvent) -> Option<u8> }, { name: formula_before, rust: crate::MsReadyEvent::formula_before, signature: for<'a> fn(&'a crate::MsReadyEvent) -> &'a str }, { name: formula_after, rust: crate::MsReadyEvent::formula_after, signature: for<'a> fn(&'a crate::MsReadyEvent) -> &'a str }, { name: total_charge_before, rust: crate::MsReadyEvent::total_charge_before, signature: for<'a> fn(&'a crate::MsReadyEvent) -> i32 }, { name: total_charge_after, rust: crate::MsReadyEvent::total_charge_after, signature: for<'a> fn(&'a crate::MsReadyEvent) -> i32 }, { name: topology_mapping, rust: crate::MsReadyEvent::topology_mapping, signature: for<'a> fn(&'a crate::MsReadyEvent) -> &'a crate::TopologyMapping }],
         },
         #[cfg(feature = "cap-msready")]
         {
             semantic_id: "types.MsReadyWarning", item: type, owner: type_,
             rust: crate::MsReadyWarning, python: "MsReadyWarning", javascript: "MsReadyWarning",
             feature: "cap-msready", status: native, role: result,
+            properties: [{ name: code, rust: crate::MsReadyWarning::code, signature: for<'a> fn(&'a crate::MsReadyWarning) -> &'a str }, { name: message, rust: crate::MsReadyWarning::message, signature: for<'a> fn(&'a crate::MsReadyWarning) -> &'a str }],
         },
         #[cfg(feature = "cap-msready")]
         {
             semantic_id: "types.MsReadyHydrogenDispositionKind", item: type, owner: type_,
             rust: crate::MsReadyHydrogenDispositionKind, python: "MsReadyHydrogenDispositionKind", javascript: "MsReadyHydrogenDispositionKind",
             feature: "cap-msready", status: native, role: result,
+            properties: [{name: tag, rust: crate::MsReadyHydrogenDispositionKind::tag, signature: for<'a> fn(&'a crate::MsReadyHydrogenDispositionKind) -> crate::MsReadyHydrogenDispositionTag}, {name: input_parent_row, rust: crate::MsReadyHydrogenDispositionKind::input_parent_row, signature: for<'a> fn(&'a crate::MsReadyHydrogenDispositionKind) -> Option<usize>}, {name: output_atom_row, rust: crate::MsReadyHydrogenDispositionKind::output_atom_row, signature: for<'a> fn(&'a crate::MsReadyHydrogenDispositionKind) -> Option<usize>}, {name: isotope, rust: crate::MsReadyHydrogenDispositionKind::isotope, signature: for<'a> fn(&'a crate::MsReadyHydrogenDispositionKind) -> Option<u16>}],
         },
         #[cfg(feature = "cap-msready")]
         {
             semantic_id: "types.MsReadyHydrogenDisposition", item: type, owner: type_,
             rust: crate::MsReadyHydrogenDisposition, python: "MsReadyHydrogenDisposition", javascript: "MsReadyHydrogenDisposition",
             feature: "cap-msready", status: native, role: result,
+            properties: [{ name: input_atom_row, rust: crate::MsReadyHydrogenDisposition::input_atom_row, signature: for<'a> fn(&'a crate::MsReadyHydrogenDisposition) -> usize }, { name: kind, rust: crate::MsReadyHydrogenDisposition::kind, signature: for<'a> fn(&'a crate::MsReadyHydrogenDisposition) -> crate::MsReadyHydrogenDispositionKind }],
         },
         #[cfg(feature = "cap-msready")]
         {
             semantic_id: "types.MsReadyAtomDispositionKind", item: type, owner: type_,
             rust: crate::MsReadyAtomDispositionKind, python: "MsReadyAtomDispositionKind", javascript: "MsReadyAtomDispositionKind",
             feature: "cap-msready", status: native, role: result,
+            properties: [{name: tag, rust: crate::MsReadyAtomDispositionKind::tag, signature: for<'a> fn(&'a crate::MsReadyAtomDispositionKind) -> crate::MsReadyAtomDispositionTag}, {name: product_index, rust: crate::MsReadyAtomDispositionKind::product_index, signature: for<'a> fn(&'a crate::MsReadyAtomDispositionKind) -> Option<usize>}, {name: origin_index, rust: crate::MsReadyAtomDispositionKind::origin_index, signature: for<'a> fn(&'a crate::MsReadyAtomDispositionKind) -> Option<usize>}, {name: output_atom_row, rust: crate::MsReadyAtomDispositionKind::output_atom_row, signature: for<'a> fn(&'a crate::MsReadyAtomDispositionKind) -> Option<usize>}, {name: input_parent_row, rust: crate::MsReadyAtomDispositionKind::input_parent_row, signature: for<'a> fn(&'a crate::MsReadyAtomDispositionKind) -> Option<usize>}, {name: exclusion_indices, rust: crate::MsReadyAtomDispositionKind::exclusion_indices, signature: for<'a> fn(&'a crate::MsReadyAtomDispositionKind) -> Option<&'a [usize]>}],
         },
         #[cfg(feature = "cap-msready")]
         {
             semantic_id: "types.MsReadyAtomDisposition", item: type, owner: type_,
             rust: crate::MsReadyAtomDisposition, python: "MsReadyAtomDisposition", javascript: "MsReadyAtomDisposition",
             feature: "cap-msready", status: native, role: result,
+            properties: [{ name: input_atom_row, rust: crate::MsReadyAtomDisposition::input_atom_row, signature: for<'a> fn(&'a crate::MsReadyAtomDisposition) -> usize }, { name: kind, rust: crate::MsReadyAtomDisposition::kind, signature: for<'a> fn(&'a crate::MsReadyAtomDisposition) -> &'a crate::MsReadyAtomDispositionKind }],
         },
         #[cfg(feature = "cap-msready")]
         {
@@ -13810,6 +13851,105 @@ binding_contract! {
             state: value_returning, operation: none,
             signature: for<'a, 'b> fn(&'a crate::Molecule, &'b crate::MsReadyParams) -> Result<crate::MsReadyResult, crate::MsReadyFailure>,
         },
+
+        #[cfg(feature = "cap-msready")]
+        { semantic_id: "types.AtomMapping", item: type, owner: type_, rust: crate::AtomMapping, python: "AtomMapping", javascript: "AtomMapping", feature: "cap-msready", status: native, role: result,
+          properties: [{name: old_to_new, rust: crate::AtomMapping::old_to_new, signature: for<'a> fn(&'a crate::AtomMapping) -> &'a [Option<crate::AtomId>]}, {name: new_to_old, rust: crate::AtomMapping::new_to_old, signature: for<'a> fn(&'a crate::AtomMapping) -> &'a [Option<crate::AtomId>]}] },
+        #[cfg(feature = "cap-msready")]
+        { semantic_id: "types.BondMapping", item: type, owner: type_, rust: crate::BondMapping, python: "BondMapping", javascript: "BondMapping", feature: "cap-msready", status: native, role: result,
+          properties: [{name: old_to_new, rust: crate::BondMapping::old_to_new, signature: for<'a> fn(&'a crate::BondMapping) -> &'a [Option<crate::BondId>]}, {name: new_to_old, rust: crate::BondMapping::new_to_old, signature: for<'a> fn(&'a crate::BondMapping) -> &'a [Option<crate::BondId>]}] },
+        #[cfg(feature = "cap-msready")]
+        { semantic_id: "types.TopologyMapping", item: type, owner: type_, rust: crate::TopologyMapping, python: "TopologyMapping", javascript: "TopologyMapping", feature: "cap-msready", status: native, role: result,
+          properties: [{name: atoms, rust: crate::TopologyMapping::atoms, signature: for<'a> fn(&'a crate::TopologyMapping) -> &'a crate::AtomMapping}, {name: bonds, rust: crate::TopologyMapping::bonds, signature: for<'a> fn(&'a crate::TopologyMapping) -> &'a crate::BondMapping}] },
+        #[cfg(feature = "cap-msready")]
+        { semantic_id: "module.msready_from_smiles", item: callable, owner: module, rust: crate::msready_from_smiles, python: "msready_from_smiles", javascript: "msreadyFromSmiles", feature: "cap-msready", status: native, kind: module,
+          parameters: [{name: smiles, type: &str, default: required}, {name: params, type: &crate::MsReadyParams, default: none}], output: crate::MsReadyResult, error: crate::MsReadyFailure, state: value_returning, operation: none,
+          signature: for<'a, 'b> fn(&'a str, &'b crate::MsReadyParams) -> Result<crate::MsReadyResult, crate::MsReadyFailure> },
+        #[cfg(feature = "cap-msready")]
+        { semantic_id: "types.MsReadyBatchParams", item: type, owner: type_, rust: crate::MsReadyBatchParams, python: "MsReadyBatchParams", javascript: "MsReadyBatchParams", feature: "cap-msready", requires: ["cap-batch"], status: native, role: parameter,
+          properties: [{name: n_jobs, rust: crate::MsReadyBatchParams::n_jobs, signature: for<'a> fn(&'a crate::MsReadyBatchParams) -> Option<usize>}, {name: progress_bar, rust: crate::MsReadyBatchParams::progress_bar, signature: for<'a> fn(&'a crate::MsReadyBatchParams) -> bool}] },
+        #[cfg(feature = "cap-msready")]
+        { semantic_id: "types.MsReadyBatchRecord", item: type, owner: type_, rust: crate::MsReadyBatchRecord, python: "MsReadyBatchRecord", javascript: "MsReadyBatchRecord", feature: "cap-msready", requires: ["cap-batch"], status: native, role: result,
+          properties: [{name: index, rust: crate::MsReadyBatchRecord::index, signature: for<'a> fn(&'a crate::MsReadyBatchRecord) -> usize}, {name: result, rust: crate::MsReadyBatchRecord::result, signature: for<'a> fn(&'a crate::MsReadyBatchRecord) -> Option<&'a crate::MsReadyResult>}, {name: error, rust: crate::MsReadyBatchRecord::error, signature: for<'a> fn(&'a crate::MsReadyBatchRecord) -> Option<&'a crate::MsReadyFailure>}] },
+        #[cfg(feature = "cap-msready")]
+        { semantic_id: "types.MsReadyBatchResult", item: type, owner: type_, rust: crate::MsReadyBatchResult, python: "MsReadyBatchResult", javascript: "MsReadyBatchResult", feature: "cap-msready", requires: ["cap-batch"], status: native, role: result,
+          properties: [{name: records, rust: crate::MsReadyBatchResult::records, signature: for<'a> fn(&'a crate::MsReadyBatchResult) -> &'a [crate::MsReadyBatchRecord]}, {name: valid_mask, rust: crate::MsReadyBatchResult::valid_mask, signature: for<'a> fn(&'a crate::MsReadyBatchResult) -> &'a [bool]}] },
+        #[cfg(feature = "cap-msready")]
+        { semantic_id: "module.msready_from_smiles_list", item: callable, owner: module, rust: crate::msready_from_smiles_list, python: "msready_from_smiles_list", javascript: "msreadyFromSmilesList", feature: "cap-msready", requires: ["cap-batch"], status: native, kind: module,
+          parameters: [{name: smiles, type: &[String], default: required}, {name: params, type: &crate::MsReadyBatchInputParams, default: none}, {name: execution, type: &crate::MsReadyBatchParams, default: none}], output: crate::MsReadyBatchResult, error: crate::BatchValidationError, state: value_returning, operation: none,
+          signature: for<'a, 'b, 'c> fn(&'a [String], &'b crate::MsReadyBatchInputParams, &'c crate::MsReadyBatchParams) -> Result<crate::MsReadyBatchResult, crate::BatchValidationError> },
+
+        #[cfg(feature = "cap-msready")]
+        { semantic_id: "types.MsReadyStatusTag", item: type, owner: type_, rust: crate::MsReadyStatusTag, python: "MsReadyStatusTag", javascript: "MsReadyStatusTag", feature: "cap-msready", status: native, role: result },
+
+        #[cfg(feature = "cap-msready")]
+        { semantic_id: "types.MsReadyProtonCarrierTag", item: type, owner: type_, rust: crate::MsReadyProtonCarrierTag, python: "MsReadyProtonCarrierTag", javascript: "MsReadyProtonCarrierTag", feature: "cap-msready", status: native, role: result },
+
+        #[cfg(feature = "cap-msready")]
+        { semantic_id: "types.MsReadyHydrogenDispositionTag", item: type, owner: type_, rust: crate::MsReadyHydrogenDispositionTag, python: "MsReadyHydrogenDispositionTag", javascript: "MsReadyHydrogenDispositionTag", feature: "cap-msready", status: native, role: result },
+
+        #[cfg(feature = "cap-msready")]
+        { semantic_id: "types.MsReadyAtomDispositionTag", item: type, owner: type_, rust: crate::MsReadyAtomDispositionTag, python: "MsReadyAtomDispositionTag", javascript: "MsReadyAtomDispositionTag", feature: "cap-msready", status: native, role: result },
+
+        #[cfg(feature = "cap-fingerprints")]
+        { semantic_id: "types.FingerprintConfig", item: type, owner: type_, rust: crate::FingerprintConfig, python: "FingerprintConfig", javascript: "FingerprintConfig", feature: "cap-fingerprints", requires: ["cap-smiles", "cap-batch"], status: native, role: parameter,
+          properties: [{name: family, rust: crate::FingerprintConfig::family, signature: for<'a> fn(&'a crate::FingerprintConfig) -> crate::FingerprintFamily}] },
+        #[cfg(feature = "cap-fingerprints")]
+        { semantic_id: "FingerprintConfig.morgan", item: callable, owner: type_, rust: crate::FingerprintConfig::morgan, python: "morgan", javascript: "morgan", feature: "cap-fingerprints", requires: ["cap-smiles", "cap-batch"], status: native, kind: static_, parameters: [{name: params, type: crate::MorganFingerprintParams, default: required}], output: crate::FingerprintConfig, error: none, state: value_returning, operation: none, signature: fn(crate::MorganFingerprintParams) -> crate::FingerprintConfig },
+        #[cfg(feature = "cap-fingerprints")]
+        { semantic_id: "FingerprintConfig.topological", item: callable, owner: type_, rust: crate::FingerprintConfig::topological, python: "topological", javascript: "topological", feature: "cap-fingerprints", requires: ["cap-smiles", "cap-batch"], status: native, kind: static_, parameters: [{name: params, type: crate::TopologicalFingerprintParams, default: required}], output: crate::FingerprintConfig, error: none, state: value_returning, operation: none, signature: fn(crate::TopologicalFingerprintParams) -> crate::FingerprintConfig },
+        #[cfg(feature = "cap-fingerprints")]
+        { semantic_id: "types.FingerprintFamily", item: type, owner: type_, rust: crate::FingerprintFamily, python: "FingerprintFamily", javascript: "FingerprintFamily", feature: "cap-fingerprints", requires: ["cap-smiles", "cap-batch"], status: native, role: value },
+        #[cfg(feature = "cap-fingerprints")]
+        { semantic_id: "types.BulkSimilarityParams", item: type, owner: type_, rust: crate::BulkSimilarityParams, python: "BulkSimilarityParams", javascript: "BulkSimilarityParams", feature: "cap-fingerprints", requires: ["cap-smiles", "cap-batch"], status: native, role: parameter,
+          properties: [{name: batch_size, rust: crate::BulkSimilarityParams::batch_size, signature: for<'a> fn(&'a crate::BulkSimilarityParams) -> usize}, {name: tile_rows, rust: crate::BulkSimilarityParams::tile_rows, signature: for<'a> fn(&'a crate::BulkSimilarityParams) -> usize}, {name: tile_cols, rust: crate::BulkSimilarityParams::tile_cols, signature: for<'a> fn(&'a crate::BulkSimilarityParams) -> usize}, {name: n_jobs, rust: crate::BulkSimilarityParams::n_jobs, signature: for<'a> fn(&'a crate::BulkSimilarityParams) -> Option<usize>}, {name: progress_bar, rust: crate::BulkSimilarityParams::progress_bar, signature: for<'a> fn(&'a crate::BulkSimilarityParams) -> bool}] },
+        #[cfg(feature = "cap-fingerprints")]
+        { semantic_id: "types.BulkSimilarityError", item: type, owner: type_, rust: crate::BulkSimilarityError, python: "BulkSimilarityError", javascript: "BulkSimilarityError", feature: "cap-fingerprints", requires: ["cap-smiles", "cap-batch"], status: native, role: error },
+        #[cfg(feature = "cap-fingerprints")]
+        { semantic_id: "types.FingerprintInputStage", item: type, owner: type_, rust: crate::FingerprintInputStage, python: "FingerprintInputStage", javascript: "FingerprintInputStage", feature: "cap-fingerprints", requires: ["cap-smiles", "cap-batch"], status: native, role: value },
+        #[cfg(feature = "cap-fingerprints")]
+        { semantic_id: "types.FingerprintInputFailure", item: type, owner: type_, rust: crate::FingerprintInputFailure, python: "FingerprintInputFailure", javascript: "FingerprintInputFailure", feature: "cap-fingerprints", requires: ["cap-smiles", "cap-batch"], status: native, role: result,
+          properties: [{name: index, rust: crate::FingerprintInputFailure::index, signature: for<'a> fn(&'a crate::FingerprintInputFailure) -> usize}, {name: stage, rust: crate::FingerprintInputFailure::stage, signature: for<'a> fn(&'a crate::FingerprintInputFailure) -> crate::FingerprintInputStage}, {name: input, rust: crate::FingerprintInputFailure::input, signature: for<'a> fn(&'a crate::FingerprintInputFailure) -> Option<&'a str>}, {name: family, rust: crate::FingerprintInputFailure::family, signature: for<'a> fn(&'a crate::FingerprintInputFailure) -> crate::FingerprintFamily}, {name: cause, rust: crate::FingerprintInputFailure::cause, signature: for<'a> fn(&'a crate::FingerprintInputFailure) -> &'a crate::FingerprintInputCause}] },
+        #[cfg(feature = "cap-fingerprints")]
+        { semantic_id: "types.FingerprintBatchOrigin", item: type, owner: type_, rust: crate::FingerprintBatchOrigin, python: "FingerprintBatchOrigin", javascript: "FingerprintBatchOrigin", feature: "cap-fingerprints", requires: ["cap-smiles", "cap-batch"], status: native, role: value },
+        #[cfg(feature = "cap-fingerprints")]
+        { semantic_id: "types.FingerprintBatchMetadata", item: type, owner: type_, rust: crate::FingerprintBatchMetadata, python: "FingerprintBatchMetadata", javascript: "FingerprintBatchMetadata", feature: "cap-fingerprints", requires: ["cap-smiles", "cap-batch"], status: native, role: result,
+          properties: [{name: family, rust: crate::FingerprintBatchMetadata::family, signature: for<'a> fn(&'a crate::FingerprintBatchMetadata) -> crate::FingerprintFamily}, {name: configuration, rust: crate::FingerprintBatchMetadata::configuration, signature: for<'a> fn(&'a crate::FingerprintBatchMetadata) -> &'a serde_json::Value}, {name: parser, rust: crate::FingerprintBatchMetadata::parser, signature: for<'a> fn(&'a crate::FingerprintBatchMetadata) -> Option<&'a crate::SmilesParseParams>}, {name: origin, rust: crate::FingerprintBatchMetadata::origin, signature: for<'a> fn(&'a crate::FingerprintBatchMetadata) -> crate::FingerprintBatchOrigin}, {name: actual_widths, rust: crate::FingerprintBatchMetadata::actual_widths, signature: for<'a> fn(&'a crate::FingerprintBatchMetadata) -> &'a [Option<u32>]}] },
+        #[cfg(feature = "cap-fingerprints")]
+        {semantic_id:"FingerprintBatch.fingerprints",item:callable,owner:type_,rust:crate::FingerprintBatch::fingerprints,python:"fingerprints",python_property:getter,javascript:"fingerprints",feature:"cap-fingerprints",requires:["cap-smiles","cap-batch"],status:native,kind:instance,receiver:shared,parameters:[],output:&'a [Option<crate::Fingerprint>],error:none,state:read_only,operation:none,signature:for<'a> fn(&'a crate::FingerprintBatch)->&'a [Option<crate::Fingerprint>],},
+        #[cfg(feature = "cap-fingerprints")]
+        {semantic_id:"FingerprintBatch.errors",item:callable,owner:type_,rust:crate::FingerprintBatch::errors,python:"errors",python_property:getter,javascript:"errors",feature:"cap-fingerprints",requires:["cap-smiles","cap-batch"],status:native,kind:instance,receiver:shared,parameters:[],output:&'a [crate::FingerprintInputFailure],error:none,state:read_only,operation:none,signature:for<'a> fn(&'a crate::FingerprintBatch)->&'a [crate::FingerprintInputFailure],},
+        #[cfg(feature = "cap-fingerprints")]
+        {semantic_id:"FingerprintBatch.metadata",item:callable,owner:type_,rust:crate::FingerprintBatch::metadata,python:"metadata",python_property:getter,javascript:"metadata",feature:"cap-fingerprints",requires:["cap-smiles","cap-batch"],status:native,kind:instance,receiver:shared,parameters:[],output:Option<&'a crate::FingerprintBatchMetadata>,error:none,state:read_only,operation:none,signature:for<'a> fn(&'a crate::FingerprintBatch)->Option<&'a crate::FingerprintBatchMetadata>,},
+        #[cfg(feature = "cap-fingerprints")]
+        {semantic_id:"FingerprintBatch.valid_mask",item:callable,owner:type_,rust:crate::FingerprintBatch::valid_mask,python:"valid_mask",python_property:getter,javascript:"validMask",feature:"cap-fingerprints",requires:["cap-smiles","cap-batch"],status:native,kind:instance,receiver:shared,parameters:[],output:Vec<bool>,error:none,state:read_only,operation:none,signature:for<'a> fn(&'a crate::FingerprintBatch)->Vec<bool>,},
+        #[cfg(feature = "cap-fingerprints")]
+        { semantic_id: "FingerprintBatch.from_smiles", item: callable, owner: type_, rust: crate::FingerprintBatch::from_smiles, python: "from_smiles", javascript: "fromSmiles", feature: "cap-fingerprints", requires: ["cap-smiles", "cap-batch"], status: native, kind: static_, parameters: [{name: smiles, type: &[String], default: required}, {name: config, type: &crate::FingerprintConfig, default: required}, {name: parse_params, type: &crate::SmilesParseParams, default: none}, {name: execution, type: &crate::BulkSimilarityParams, default: none}], output: crate::FingerprintBatch, error: crate::BulkSimilarityError, state: value_returning, operation: none, signature: for<'a, 'b, 'c, 'd> fn(&'a [String], &'b crate::FingerprintConfig, &'c crate::SmilesParseParams, &'d crate::BulkSimilarityParams) -> Result<crate::FingerprintBatch, crate::BulkSimilarityError> },
+        #[cfg(feature = "cap-fingerprints")]
+        { semantic_id: "FingerprintBatch.from_fingerprints", item: callable, owner: type_, rust: crate::FingerprintBatch::from_fingerprints, python: "from_fingerprints", javascript: "fromFingerprints", feature: "cap-fingerprints", requires: ["cap-smiles", "cap-batch"], status: native, kind: static_, parameters: [{name: fingerprints, type: &[Option<crate::Fingerprint>], default: required}, {name: config, type: &crate::FingerprintConfig, default: required}], output: crate::FingerprintBatch, error: crate::BulkSimilarityError, state: value_returning, operation: none, signature: for<'a, 'b> fn(&'a [Option<crate::Fingerprint>], &'b crate::FingerprintConfig) -> Result<crate::FingerprintBatch, crate::BulkSimilarityError> },
+
+        #[cfg(feature = "cap-fingerprints")]
+        { semantic_id: "FingerprintBatchMetadata.to_dict", item: callable, owner: type_, rust: crate::FingerprintBatchMetadata::to_dict, python: "to_dict", javascript: "toDict", feature: "cap-fingerprints", requires: ["cap-smiles", "cap-batch"], status: native, kind: instance, receiver: shared, parameters: [], output: serde_json::Value, error: none, state: read_only, operation: none, signature: for<'a> fn(&'a crate::FingerprintBatchMetadata) -> serde_json::Value },
+
+        #[cfg(feature = "cap-fingerprints")]
+        { semantic_id: "types.SimilarityTile", item: type, owner: type_, rust: crate::SimilarityTile, python: "SimilarityTile", javascript: "SimilarityTile", feature: "cap-fingerprints", requires: ["cap-smiles", "cap-batch"], status: native, role: result,
+          properties: [{name: row_offset, rust: crate::SimilarityTile::row_offset, signature: for<'a> fn(&'a crate::SimilarityTile) -> usize}, {name: column_offset, rust: crate::SimilarityTile::column_offset, signature: for<'a> fn(&'a crate::SimilarityTile) -> usize}, {name: rows, rust: crate::SimilarityTile::rows, signature: for<'a> fn(&'a crate::SimilarityTile) -> usize}, {name: columns, rust: crate::SimilarityTile::columns, signature: for<'a> fn(&'a crate::SimilarityTile) -> usize}, {name: values, rust: crate::SimilarityTile::values, signature: for<'a> fn(&'a crate::SimilarityTile) -> &'a [f32]}] },
+        #[cfg(feature = "cap-fingerprints")]
+        { semantic_id: "types.BulkSimilaritySummary", item: type, owner: type_, rust: crate::BulkSimilaritySummary, python: "BulkSimilaritySummary", javascript: "BulkSimilaritySummary", feature: "cap-fingerprints", requires: ["cap-smiles", "cap-batch"], status: native, role: result,
+          properties: [{name: shape, rust: crate::BulkSimilaritySummary::shape, signature: for<'a> fn(&'a crate::BulkSimilaritySummary) -> (usize, usize)}, {name: row_mask, rust: crate::BulkSimilaritySummary::row_mask, signature: for<'a> fn(&'a crate::BulkSimilaritySummary) -> &'a [bool]}, {name: column_mask, rust: crate::BulkSimilaritySummary::column_mask, signature: for<'a> fn(&'a crate::BulkSimilaritySummary) -> &'a [bool]}, {name: left_errors, rust: crate::BulkSimilaritySummary::left_errors, signature: for<'a> fn(&'a crate::BulkSimilaritySummary) -> &'a [crate::FingerprintInputFailure]}, {name: right_errors, rust: crate::BulkSimilaritySummary::right_errors, signature: for<'a> fn(&'a crate::BulkSimilaritySummary) -> &'a [crate::FingerprintInputFailure]}, {name: left_metadata, rust: crate::BulkSimilaritySummary::left_metadata, signature: for<'a> fn(&'a crate::BulkSimilaritySummary) -> &'a crate::FingerprintBatchMetadata}, {name: right_metadata, rust: crate::BulkSimilaritySummary::right_metadata, signature: for<'a> fn(&'a crate::BulkSimilaritySummary) -> &'a crate::FingerprintBatchMetadata}, {name: execution, rust: crate::BulkSimilaritySummary::execution, signature: for<'a> fn(&'a crate::BulkSimilaritySummary) -> &'a crate::BulkSimilarityParams}, {name: effective_n_jobs, rust: crate::BulkSimilaritySummary::effective_n_jobs, signature: for<'a> fn(&'a crate::BulkSimilaritySummary) -> usize}, {name: effective_width, rust: crate::BulkSimilaritySummary::effective_width, signature: for<'a> fn(&'a crate::BulkSimilaritySummary) -> Option<u32>}, {name: completed_tiles, rust: crate::BulkSimilaritySummary::completed_tiles, signature: for<'a> fn(&'a crate::BulkSimilaritySummary) -> usize}, {name: dtype, rust: crate::BulkSimilaritySummary::dtype, signature: for<'a> fn(&'a crate::BulkSimilaritySummary) -> &'static str}, {name: layout, rust: crate::BulkSimilaritySummary::layout, signature: for<'a> fn(&'a crate::BulkSimilaritySummary) -> &'static str}, {name: invalid_value, rust: crate::BulkSimilaritySummary::invalid_value, signature: for<'a> fn(&'a crate::BulkSimilaritySummary) -> &'static str}] },
+        #[cfg(feature = "cap-fingerprints")]
+        { semantic_id: "module.cross_similarity", item: callable, owner: module, rust: crate::cross_similarity, python: "cross_similarity", javascript: "crossSimilarity", feature: "cap-fingerprints", requires: ["cap-smiles", "cap-batch"], status: native, kind: module,
+          parameters: [{name: left, type: &crate::FingerprintBatch, default: required}, {name: right, type: &crate::FingerprintBatch, default: required}, {name: params, type: &crate::BulkSimilarityParams, default: none}, {name: output, type: &mut dyn FnMut(&crate::SimilarityTile) -> Result<(), crate::BulkSimilarityError>, default: none}],
+          output: crate::BulkSimilaritySummary, error: crate::BulkSimilarityError, state: value_returning, operation: none,
+          signature: for<'a, 'b, 'c, 'd> fn(&'a crate::FingerprintBatch, &'b crate::FingerprintBatch, &'c crate::BulkSimilarityParams, &'d mut dyn FnMut(&crate::SimilarityTile) -> Result<(), crate::BulkSimilarityError>) -> Result<crate::BulkSimilaritySummary, crate::BulkSimilarityError>,
+          python_output_transport: {kind: float32_c2d, rust_parameter: output, python_parameter: out, python_result: BulkSimilarityResult, python_attribute: scores} },
+
+        #[cfg(feature = "cap-fingerprints")]
+        { semantic_id: "module.cross_similarity_smiles", item: callable, owner: module, rust: crate::cross_similarity_smiles, python: "cross_similarity_smiles", javascript: "crossSimilaritySmiles", feature: "cap-fingerprints", requires: ["cap-smiles", "cap-batch"], status: native, kind: module,
+          parameters: [{name: left_smiles, type: &[String], default: required}, {name: right_smiles, type: &[String], default: required}, {name: config, type: &crate::FingerprintConfig, default: required}, {name: parse_params, type: &crate::SmilesParseParams, default: none}, {name: params, type: &crate::BulkSimilarityParams, default: none}, {name: output, type: &mut dyn FnMut(&crate::SimilarityTile) -> Result<(), crate::BulkSimilarityError>, default: none}],
+          output: crate::BulkSimilaritySummary, error: crate::BulkSimilarityError, state: value_returning, operation: none,
+          signature: for<'a, 'b, 'c, 'd, 'e, 'f> fn(&'a [String], &'b [String], &'c crate::FingerprintConfig, &'d crate::SmilesParseParams, &'e crate::BulkSimilarityParams, &'f mut dyn FnMut(&crate::SimilarityTile) -> Result<(), crate::BulkSimilarityError>) -> Result<crate::BulkSimilaritySummary, crate::BulkSimilarityError>,
+          python_output_transport: {kind: float32_c2d, rust_parameter: output, python_parameter: out, python_result: BulkSimilarityResult, python_attribute: scores} },
 
     ];
 }

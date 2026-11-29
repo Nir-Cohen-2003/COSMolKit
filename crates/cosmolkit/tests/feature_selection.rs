@@ -527,6 +527,7 @@ fn msready_detached_surface_is_leaf_gated_without_an_operation() {
         "types.MsReadyResult",
         "Molecule.with_msready",
         "Molecule.with_msready_with_params",
+        "module.msready_from_smiles",
     ] {
         assert_eq!(
             cosmolkit::BINDING_CONTRACT
@@ -536,6 +537,12 @@ fn msready_detached_surface_is_leaf_gated_without_an_operation() {
             "{id}"
         );
     }
+    assert_eq!(
+        cosmolkit::BINDING_CONTRACT
+            .iter()
+            .any(|row| row.semantic_id == "module.msready_from_smiles_list"),
+        cfg!(all(feature = "cap-msready", feature = "cap-batch")),
+    );
     assert!(
         !cosmolkit::MOLECULE_OPS
             .iter()
@@ -543,6 +550,11 @@ fn msready_detached_surface_is_leaf_gated_without_an_operation() {
     );
     #[cfg(feature = "cap-msready")]
     {
+        let _: fn(
+            &str,
+            &cosmolkit::MsReadyParams,
+        ) -> Result<cosmolkit::MsReadyResult, cosmolkit::MsReadyFailure> =
+            cosmolkit::msready_from_smiles;
         let _: fn(
             &cosmolkit::Molecule,
         ) -> Result<cosmolkit::MsReadyResult, cosmolkit::MsReadyFailure> =

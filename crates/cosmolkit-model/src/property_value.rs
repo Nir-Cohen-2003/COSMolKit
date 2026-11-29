@@ -378,6 +378,13 @@ impl PropertyValue {
         self.as_string().cloned()
     }
 
+    /// Borrow each source string-vector element as bytes, retaining non-UTF8 payloads.
+    #[doc(hidden)]
+    pub fn as_string_vector_bytes(&self) -> Result<Vec<&[u8]>, PropertyValueError> {
+        self.as_string_vector()
+            .map(|values| values.iter().map(PropertyText::as_bytes).collect())
+    }
+
     /// Borrow the exact source string-vector payload without conversion.
     #[doc(hidden)]
     pub fn as_string_vector(&self) -> Result<&[PropertyText], PropertyValueError> {

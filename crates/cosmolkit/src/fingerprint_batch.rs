@@ -4,10 +4,12 @@ use crate::Fingerprint;
 
 /// An ordered, immutable fingerprint collection. Missing rows are preserved.
 /// The first present row defines the matrix width; empty selections retain it.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug)]
 pub struct FingerprintBatch {
-    values: Vec<Option<Fingerprint>>,
-    n_bits: u32,
+    pub(crate) values: Vec<Option<Fingerprint>>,
+    pub(crate) n_bits: u32,
+    #[cfg(all(feature = "cap-smiles", feature = "cap-batch"))]
+    pub(crate) preparation: Option<crate::bulk_similarity::BatchPreparation>,
 }
 
 impl FingerprintBatch {
@@ -19,7 +21,10 @@ impl FingerprintBatch {
             .flatten()
             .next()
             .map_or(width, Fingerprint::n_bits);
-        Self { values, n_bits }
+        Self { values, n_bits,
+            #[cfg(all(feature = "cap-smiles", feature = "cap-batch"))]
+            preparation: None,
+        }
     }
 
     pub fn new(values: Vec<Option<Fingerprint>>) -> Self {
@@ -51,6 +56,8 @@ impl FingerprintBatch {
         Some(Self {
             values,
             n_bits: self.n_bits,
+            #[cfg(all(feature = "cap-smiles", feature = "cap-batch"))]
+            preparation: self.preparation.as_ref().map(|p| p.select(indices)),
         })
     }
 
@@ -70,6 +77,10 @@ impl FingerprintBatch {
         }
         Ok(())
     }
+}
+
+impl PartialEq for FingerprintBatch {
+    fn eq(&self, other: &Self) -> bool { self.values == other.values && self.n_bits == other.n_bits }
 }
 
 impl From<Vec<Option<Fingerprint>>> for FingerprintBatch {

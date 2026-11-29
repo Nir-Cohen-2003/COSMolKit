@@ -107,6 +107,36 @@ impl FingerprintArguments {
     }
 }
 
+pub(crate) fn validate_dense_count_simulation(
+    count_simulation: bool,
+    count_bounds: &[u32],
+    fp_size: u32,
+) -> Result<(), FingerprintError> {
+    // RDKit❗✔️: if (dp_fingerprintArguments->df_countSimulation) {
+    // RDKit❗✔️:   if (dp_fingerprintArguments->d_countBounds.empty()) {
+    // RDKit❗✔️:     throw ValueErrorException("Count bounds are empty");
+    // RDKit❗✔️:   }
+    // RDKit❗✔️:   if (dp_fingerprintArguments->d_countBounds.size() >= effectiveSize) {
+    // RDKit❗✔️:     throw ValueErrorException("Count bounds size is >= fingerprint size");
+    // RDKit❗✔️:   }
+    // RDKit❗✔️: }
+    // Behavior: dense generation validates these bounds even when no molecule is supplied.
+    // Complexity: O(1); this inspects only vector length, never its contents.
+    if count_simulation {
+        if count_bounds.is_empty() {
+            return Err(FingerprintError::InvalidArguments {
+                reason: "Count bounds are empty",
+            });
+        }
+        if count_bounds.len() >= fp_size as usize {
+            return Err(FingerprintError::InvalidArguments {
+                reason: "Count bounds size is >= fingerprint size",
+            });
+        }
+    }
+    Ok(())
+}
+
 /// Borrowed per-call inputs shared by the detached Morgan entrypoints.
 ///
 /// `FingerprintAdditionalOutput` is a separate mutable output argument in the frozen
@@ -1059,19 +1089,8 @@ where
     let count_bounds = &fingerprint_arguments.count_bounds;
     let mut effective_size = fingerprint_arguments.fp_size;
 
+    validate_dense_count_simulation(count_simulation, count_bounds, effective_size)?;
     if count_simulation {
-        if count_bounds.is_empty() {
-            return Err(FingerprintError::InvalidArguments {
-                reason: "Count bounds are empty",
-            }
-            .into());
-        }
-        if count_bounds.len() >= effective_size as usize {
-            return Err(FingerprintError::InvalidArguments {
-                reason: "Count bounds size is >= fingerprint size",
-            }
-            .into());
-        }
         effective_size /= count_bounds.len() as u32;
     }
 

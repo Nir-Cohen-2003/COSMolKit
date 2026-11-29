@@ -13,6 +13,7 @@ pub use types::{
     BindingCallableContract, BindingConfigurationField, BindingContractEntry,
     BindingConvenienceContract, BindingDefault, BindingItem, BindingJavascriptProjection,
     BindingKeywordContract, BindingKind, BindingOwner, BindingParameterContract,
-    BindingPropertyAccess, BindingPropertyContract, BindingPythonAdapterContract, BindingReceiver,
+    BindingPropertyAccess, BindingPropertyContract, BindingPythonAdapterContract,
+    BindingPythonOutputTransport, BindingPythonOutputTransportKind, BindingReceiver,
     BindingTypeRole, FunctionStatus, StateModel,
 };

@@ -79,6 +79,22 @@ pub struct BindingConfigurationField {
     pub callback: Option<&'static str>,
 }
 
+/// Closed Python destination transport projected from a synchronous Rust tile sink.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum BindingPythonOutputTransportKind {
+    Float32C2d,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct BindingPythonOutputTransport {
+    pub kind: BindingPythonOutputTransportKind,
+    pub rust_parameter: &'static str,
+    pub python_parameter: &'static str,
+    pub python_result: &'static str,
+    pub python_attribute: &'static str,
+    pub none_allocates: bool,
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct BindingCallableContract {
     pub kind: BindingKind,
@@ -88,6 +104,7 @@ pub struct BindingCallableContract {
     pub error_type: Option<&'static str>,
     pub state_model: StateModel,
     pub operation_semantic_id: Option<&'static str>,
+    pub python_output_transport: Option<BindingPythonOutputTransport>,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

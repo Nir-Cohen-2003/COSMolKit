@@ -217,6 +217,52 @@ pub fn tanimoto(a: &Fingerprint, b: &Fingerprint) -> Result<f64, FingerprintErro
     Ok(f64::from(common) / f64::from(tanimoto_denominator(total, common)))
 }
 
+/// Compute a bounded row of scalar-equivalent scores; missing inputs produce NaN.
+/// Length and all valid widths are validated before writing the destination.
+pub fn tanimoto_row(
+    left: Option<&Fingerprint>,
+    right: &[Option<Fingerprint>],
+    output: &mut [f32],
+) -> Result<(), FingerprintError> {
+    // RDKit✔️✔️:   if (bv1.getNumBits() != bv2.getNumBits()) {
+    // RDKit✔️✔️:     throw ValueErrorException("BitVects must be same length");
+    // RDKit✔️✔️:   }
+    // RDKit✔️✔️:   unsigned int total = bv1.getNumOnBits() + bv2.getNumOnBits();
+    // RDKit✔️✔️:   if (total == 0) {
+    // RDKit✔️✔️:     return 0.0;
+    // RDKit✔️✔️:   }
+    // RDKit✔️✔️:   unsigned int common = NumOnBitsInCommon(bv1, bv2);
+    // RDKit✔️✔️:   return (double)common / (double)(total - common);
+    // The matrix row is Native composition, not a claimed RDKit bulk API.
+    // It delegates each valid pair to the existing scalar kernel: O(columns *
+    // packed words), O(1) scratch, plus a linear pre-write width scan.
+    if output.len() != right.len() {
+        return Err(FingerprintError::InvalidArguments {
+            reason: "output row length must match right fingerprints",
+        });
+    }
+    let mut width = left.map(Fingerprint::n_bits);
+    for fingerprint in right.iter().flatten() {
+        if let Some(expected) = width {
+            if fingerprint.n_bits() != expected {
+                return Err(FingerprintError::BitLengthMismatch {
+                    left: u64::from(expected),
+                    right: u64::from(fingerprint.n_bits()),
+                });
+            }
+        } else {
+            width = Some(fingerprint.n_bits());
+        }
+    }
+    for (cell, fingerprint) in output.iter_mut().zip(right) {
+        *cell = match (left, fingerprint.as_ref()) {
+            (Some(left), Some(right)) => tanimoto(left, right)? as f32,
+            _ => f32::NAN,
+        };
+    }
+    Ok(())
+}
+
 /// `TanimotoSimilarity` over the sparse bit vectors (same source body).
 pub fn sparse_tanimoto(
     a: &SparseBitFingerprint,
@@ -1798,5 +1844,61 @@ mod c2_boundary_tests {
         assert_eq!(tanimoto_denominator(0, 1), u32::MAX);
         assert_eq!(tanimoto_denominator(6, 2), 4);
         assert_eq!(tanimoto_denominator(u32::MAX, u32::MAX), 0);
+    }
+}
+
+#[cfg(test)]
+mod tanimoto_row_tests {
+    use super::*;
+
+    fn fingerprint(width: u32, bits: &[u32]) -> Fingerprint {
+        let mut value = Fingerprint::new(width);
+        for bit in bits {
+            value.set_bit(*bit).unwrap();
+        }
+        value
+    }
+
+    #[test]
+    fn tanimoto_row_matches_scalar_and_marks_missing() {
+        let left = fingerprint(65, &[0, 64]);
+        let right = vec![
+            Some(fingerprint(65, &[0])),
+            Some(fingerprint(65, &[])),
+            None,
+            Some(fingerprint(65, &[0, 2, 64])),
+        ];
+        let mut out = [7.0; 4];
+        tanimoto_row(Some(&left), &right, &mut out).unwrap();
+        for (i, right) in right.iter().enumerate() {
+            match right {
+                Some(right) => assert_eq!(out[i], tanimoto(&left, right).unwrap() as f32),
+                None => assert!(out[i].is_nan()),
+            }
+        }
+        let mut missing = [0.0; 4];
+        tanimoto_row(None, &right, &mut missing).unwrap();
+        assert!(missing.iter().all(|value| value.is_nan()));
+    }
+
+    #[test]
+    fn tanimoto_row_validates_before_writes_and_handles_empty() {
+        let zero = Fingerprint::empty();
+        let mut score = [3.0];
+        tanimoto_row(Some(&zero), &[Some(Fingerprint::empty())], &mut score).unwrap();
+        assert_eq!(score, [0.0]);
+        tanimoto_row(None, &[], &mut []).unwrap();
+        let mut untouched = [9.0, 9.0];
+        let other = vec![Some(fingerprint(65, &[])), Some(fingerprint(64, &[]))];
+        assert!(matches!(
+            tanimoto_row(None, &other, &mut untouched),
+            Err(FingerprintError::BitLengthMismatch { .. })
+        ));
+        assert_eq!(untouched, [9.0, 9.0]);
+        assert!(matches!(
+            tanimoto_row(None, &other, &mut untouched[..1]),
+            Err(FingerprintError::InvalidArguments { .. })
+        ));
+        assert_eq!(untouched, [9.0, 9.0]);
     }
 }

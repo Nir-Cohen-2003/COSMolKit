@@ -2,6 +2,12 @@
 
 ## Rules
 
+The sequential and continuous defaults below do not constrain crate-completion
+task selection or require separately user-authorized work to wait for that
+ledger. Dependencies, required Read Steps, immediate and final validation, and
+completion requirements remain binding. Other plans retain their execution
+contracts.
+
 - Each step must be one line.
 - Each step must contain exactly one action.
 - Execute unchecked steps in order.
@@ -39,6 +45,10 @@ Step N [ ]: Read `dev/policy_invariants.md` and `dev/source_reproduction_protoco
 ---
 
 # Required Plan Template
+
+The crate-completion ledger uses its authorized task-selection contract instead
+of the template’s sequential and continuous execution bullets; the rest of the
+template remains applicable.
 
 ```md
 # <Plan Name>

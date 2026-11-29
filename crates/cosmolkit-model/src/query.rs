@@ -347,6 +347,12 @@ impl RecursiveStructureQuery {
         self.source_smarts.as_ref()
     }
 
+    /// Borrow the stored recursive atom-index set without normalizing it.
+    #[doc(hidden)]
+    pub fn atom_indices(&self) -> &BTreeSet<i32> {
+        &self.atom_indices
+    }
+
     #[doc(hidden)]
     pub fn insert_atom_index(&mut self, index: i32) {
         self.atom_indices.insert(index);
@@ -878,6 +884,12 @@ impl QueryAtom {
 
     /// Read detached source storage without executing a chemistry getter.
     #[doc(hidden)]
+    /// Borrow the source carrier's stored temporary flag bits.
+    #[doc(hidden)]
+    pub const fn temporary_flags(&self) -> u64 {
+        self.properties.temporary_flags
+    }
+
     pub const fn source_valence_facts(&self) -> crate::SourceAtomValenceFacts {
         self.properties.source_valence_facts
     }
@@ -1493,6 +1505,198 @@ pub struct QueryGraph {
     source_ring_info: crate::SourceRingInfo,
 }
 
+fn copy_query_atom_stored_state(atom: &QueryAtom) -> QueryAtom {
+    QueryAtom {
+        id: atom.id,
+        identity: atom.identity,
+        properties: atom.properties.clone(),
+        predicate: copy_atom_query_node_stored_state(&atom.predicate),
+        predicate_origin: atom.predicate_origin,
+    }
+}
+fn copy_atom_query_node_stored_state(
+    node: &QueryNode<AtomQueryPredicate>,
+) -> QueryNode<AtomQueryPredicate> {
+    match node {
+        QueryNode::Predicate(value) => {
+            QueryNode::Predicate(copy_atom_predicate_stored_state(value))
+        }
+        QueryNode::And(children) => QueryNode::And(
+            children
+                .iter()
+                .map(copy_atom_query_node_stored_state)
+                .collect(),
+        ),
+        QueryNode::Or(children) => QueryNode::Or(
+            children
+                .iter()
+                .map(copy_atom_query_node_stored_state)
+                .collect(),
+        ),
+        QueryNode::Xor(children) => QueryNode::Xor(
+            children
+                .iter()
+                .map(copy_atom_query_node_stored_state)
+                .collect(),
+        ),
+        QueryNode::Not(child) => QueryNode::Not(Box::new(copy_atom_query_node_stored_state(child))),
+    }
+}
+fn copy_atom_predicate_stored_state(value: &AtomQueryPredicate) -> AtomQueryPredicate {
+    match value {
+        AtomQueryPredicate::Any => AtomQueryPredicate::Any,
+        AtomQueryPredicate::AtomicNumber(value) => AtomQueryPredicate::AtomicNumber(value.clone()),
+        AtomQueryPredicate::AtomType {
+            atomic_number,
+            aromatic,
+        } => AtomQueryPredicate::AtomType {
+            atomic_number: atomic_number.clone(),
+            aromatic: aromatic.clone(),
+        },
+        AtomQueryPredicate::AtomicNumberIn(value) => {
+            AtomQueryPredicate::AtomicNumberIn(value.clone())
+        }
+        AtomQueryPredicate::AtomicNumberNotIn(value) => {
+            AtomQueryPredicate::AtomicNumberNotIn(value.clone())
+        }
+        AtomQueryPredicate::FormalCharge(value) => AtomQueryPredicate::FormalCharge(value.clone()),
+        AtomQueryPredicate::NegativeFormalCharge(value) => {
+            AtomQueryPredicate::NegativeFormalCharge(value.clone())
+        }
+        AtomQueryPredicate::NumRadicalElectrons(value) => {
+            AtomQueryPredicate::NumRadicalElectrons(value.clone())
+        }
+        AtomQueryPredicate::HasChiralTag => AtomQueryPredicate::HasChiralTag,
+        AtomQueryPredicate::MissingChiralTag => AtomQueryPredicate::MissingChiralTag,
+        AtomQueryPredicate::Isotope(value) => AtomQueryPredicate::Isotope(value.clone()),
+        AtomQueryPredicate::HydrogenCount(value) => {
+            AtomQueryPredicate::HydrogenCount(value.clone())
+        }
+        AtomQueryPredicate::HasImplicitHydrogen => AtomQueryPredicate::HasImplicitHydrogen,
+        AtomQueryPredicate::ImplicitHydrogenCount(value) => {
+            AtomQueryPredicate::ImplicitHydrogenCount(value.clone())
+        }
+        AtomQueryPredicate::ImplicitHydrogenCountLessEqual(value) => {
+            AtomQueryPredicate::ImplicitHydrogenCountLessEqual(value.clone())
+        }
+        AtomQueryPredicate::ImplicitValence(value) => {
+            AtomQueryPredicate::ImplicitValence(value.clone())
+        }
+        AtomQueryPredicate::ExplicitValence(value) => {
+            AtomQueryPredicate::ExplicitValence(value.clone())
+        }
+        AtomQueryPredicate::ExplicitDegree(value) => {
+            AtomQueryPredicate::ExplicitDegree(value.clone())
+        }
+        AtomQueryPredicate::ExplicitDegreeLessEqual(value) => {
+            AtomQueryPredicate::ExplicitDegreeLessEqual(value.clone())
+        }
+        AtomQueryPredicate::NonHydrogenDegree(value) => {
+            AtomQueryPredicate::NonHydrogenDegree(value.clone())
+        }
+        AtomQueryPredicate::NonHydrogenDegreeLessEqual(value) => {
+            AtomQueryPredicate::NonHydrogenDegreeLessEqual(value.clone())
+        }
+        AtomQueryPredicate::NonHydrogenDegreeGreaterEqual(value) => {
+            AtomQueryPredicate::NonHydrogenDegreeGreaterEqual(value.clone())
+        }
+        AtomQueryPredicate::HeavyAtomDegree(value) => {
+            AtomQueryPredicate::HeavyAtomDegree(value.clone())
+        }
+        AtomQueryPredicate::NumHeteroatomNeighbors(value) => {
+            AtomQueryPredicate::NumHeteroatomNeighbors(value.clone())
+        }
+        AtomQueryPredicate::HasHeteroatomNeighbors => AtomQueryPredicate::HasHeteroatomNeighbors,
+        AtomQueryPredicate::NumAliphaticHeteroatomNeighbors(value) => {
+            AtomQueryPredicate::NumAliphaticHeteroatomNeighbors(value.clone())
+        }
+        AtomQueryPredicate::HasAliphaticHeteroatomNeighbors => {
+            AtomQueryPredicate::HasAliphaticHeteroatomNeighbors
+        }
+        AtomQueryPredicate::RingBondCount(value) => {
+            AtomQueryPredicate::RingBondCount(value.clone())
+        }
+        AtomQueryPredicate::RingBondCountLessEqual(value) => {
+            AtomQueryPredicate::RingBondCountLessEqual(value.clone())
+        }
+        AtomQueryPredicate::HasRingBond => AtomQueryPredicate::HasRingBond,
+        AtomQueryPredicate::IsBridgehead => AtomQueryPredicate::IsBridgehead,
+        AtomQueryPredicate::IsAromatic(value) => AtomQueryPredicate::IsAromatic(value.clone()),
+        AtomQueryPredicate::IsUnsaturated => AtomQueryPredicate::IsUnsaturated,
+        AtomQueryPredicate::RecursiveSmarts(value) => {
+            AtomQueryPredicate::RecursiveSmarts(RecursiveStructureQuery {
+                query_graph: value
+                    .query_graph
+                    .as_ref()
+                    .map(|graph| Box::new(graph.copy_stored_state())),
+                source_smarts: value.source_smarts.clone(),
+                atom_indices: value.atom_indices.clone(),
+                serial_number: value.serial_number,
+                initialized: value.initialized,
+            })
+        }
+        AtomQueryPredicate::HasProperty(value) => AtomQueryPredicate::HasProperty(value.clone()),
+        AtomQueryPredicate::PropertyValue { name, value } => AtomQueryPredicate::PropertyValue {
+            name: name.clone(),
+            value: value.clone(),
+        },
+        AtomQueryPredicate::RGroupLabel(value) => AtomQueryPredicate::RGroupLabel(value.clone()),
+        AtomQueryPredicate::MolFileAlias(value) => AtomQueryPredicate::MolFileAlias(value.clone()),
+        AtomQueryPredicate::HybridizationMatch(value) => {
+            AtomQueryPredicate::HybridizationMatch(value.clone())
+        }
+        AtomQueryPredicate::TotalDegree(value) => AtomQueryPredicate::TotalDegree(value.clone()),
+        AtomQueryPredicate::TotalDegreeLessEqual(value) => {
+            AtomQueryPredicate::TotalDegreeLessEqual(value.clone())
+        }
+        AtomQueryPredicate::TotalDegreeGreaterEqual(value) => {
+            AtomQueryPredicate::TotalDegreeGreaterEqual(value.clone())
+        }
+        AtomQueryPredicate::TotalValence(value) => AtomQueryPredicate::TotalValence(value.clone()),
+        AtomQueryPredicate::TotalValenceLessEqual(value) => {
+            AtomQueryPredicate::TotalValenceLessEqual(value.clone())
+        }
+        AtomQueryPredicate::TotalValenceGreaterEqual(value) => {
+            AtomQueryPredicate::TotalValenceGreaterEqual(value.clone())
+        }
+        AtomQueryPredicate::InRing => AtomQueryPredicate::InRing,
+        AtomQueryPredicate::NumAtomRings(value) => AtomQueryPredicate::NumAtomRings(value.clone()),
+        AtomQueryPredicate::InRingOfSize(value) => AtomQueryPredicate::InRingOfSize(value.clone()),
+        AtomQueryPredicate::InRingOfSizeLessEqual(value) => {
+            AtomQueryPredicate::InRingOfSizeLessEqual(value.clone())
+        }
+        AtomQueryPredicate::InRingOfSizeGreaterEqual(value) => {
+            AtomQueryPredicate::InRingOfSizeGreaterEqual(value.clone())
+        }
+        AtomQueryPredicate::SmallestRingSize(value) => {
+            AtomQueryPredicate::SmallestRingSize(value.clone())
+        }
+        AtomQueryPredicate::SmallestRingSizeLessEqual(value) => {
+            AtomQueryPredicate::SmallestRingSizeLessEqual(value.clone())
+        }
+        AtomQueryPredicate::SmallestRingSizeGreaterEqual(value) => {
+            AtomQueryPredicate::SmallestRingSizeGreaterEqual(value.clone())
+        }
+        AtomQueryPredicate::Mass(value) => AtomQueryPredicate::Mass(value.clone()),
+        AtomQueryPredicate::ChiralTagMatch(value) => {
+            AtomQueryPredicate::ChiralTagMatch(value.clone())
+        }
+        AtomQueryPredicate::ChiralPermutationMatch(value) => {
+            AtomQueryPredicate::ChiralPermutationMatch(value.clone())
+        }
+        AtomQueryPredicate::DegreeLessEqual(value) => {
+            AtomQueryPredicate::DegreeLessEqual(value.clone())
+        }
+        AtomQueryPredicate::DegreeGreaterEqual(value) => {
+            AtomQueryPredicate::DegreeGreaterEqual(value.clone())
+        }
+        AtomQueryPredicate::Range(value) => AtomQueryPredicate::Range(value.clone()),
+        AtomQueryPredicate::UnsupportedFeature(value) => {
+            AtomQueryPredicate::UnsupportedFeature(value)
+        }
+    }
+}
+
 impl Clone for QueryGraph {
     fn clone(&self) -> Self {
         // Default ROMol copy constructor supplies quickCopy=false, confId=-1.
@@ -1502,6 +1706,33 @@ impl Clone for QueryGraph {
 }
 
 impl QueryGraph {
+    /// Copy every stored detached value exactly, including nested recursive metadata.
+    ///
+    /// Unlike source-defined `Clone`, this is a value-retention boundary and
+    /// does not invoke the source quick-copy rules or normalize the graph.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn copy_stored_state(&self) -> Self {
+        // Native detached snapshot: linear in stored graph, recursive predicates,
+        // property bytes and coordinate/group payloads; no parse or validation.
+        Self {
+            atoms: self
+                .atoms
+                .iter()
+                .map(copy_query_atom_stored_state)
+                .collect(),
+            bonds: self.bonds.clone(),
+            adjacency: self.adjacency.clone(),
+            props: self.props.clone(),
+            conformers_2d: self.conformers_2d.clone(),
+            conformers_3d: self.conformers_3d.clone(),
+            source_conformer_order: self.source_conformer_order.clone(),
+            stereo_groups: self.stereo_groups.clone(),
+            substance_groups: self.substance_groups.clone(),
+            source_ring_info: self.source_ring_info.clone(),
+        }
+    }
+
     /// Borrow the actual source cache without finding or normalizing rings.
     #[doc(hidden)]
     pub fn source_ring_info(&self) -> &crate::SourceRingInfo {
@@ -3667,5 +3898,139 @@ mod all_source_conformers_tests {
             }
             _ => panic!(),
         }
+    }
+}
+
+#[cfg(test)]
+mod parameter_metadata_accessors_tests {
+    use super::*;
+    #[test]
+    fn exact_stored_snapshot_preserves_recursive_graph_without_changing_source_clone() {
+        let mut carrier = Atom::from_spec(AtomId::new(0), crate::AtomSpec::new(Element::C));
+        carrier.set_temporary_flags(u64::MAX);
+        carrier
+            .set_prop(
+                PropertyText::from_bytes(b"z\xff"),
+                crate::PropertyValue::String(PropertyText::from_bytes(b"v\0")),
+            )
+            .unwrap();
+        carrier.set_prop("a", crate::PropertyValue::Int(4)).unwrap();
+        let inner_atom =
+            QueryAtom::from_carrier_parts(carrier, QueryNode::Predicate(AtomQueryPredicate::Any));
+        let conformer = Conformer2D::new(8, vec![[-0.0, 2.0]]).with_prop(
+            PropertyText::from_bytes(b"k\xff"),
+            PropertyText::from_bytes(b"v\xff"),
+        );
+        let stereo = StereoGroup::new(crate::StereoGroupKind::Or, vec![AtomId::new(0)], vec![])
+            .with_id(7)
+            .with_write_id(9);
+        let mut inner = QueryGraph::from_parts(
+            vec![inner_atom],
+            vec![],
+            vec![(
+                PropertyText::from_bytes(b"q\xff"),
+                crate::PropertyValue::Int(11),
+            )],
+            vec![conformer],
+            vec![],
+            vec![stereo],
+        )
+        .unwrap();
+        inner
+            .set_source_conformer_order(Some(vec![crate::CoordinateDimension::TwoD]))
+            .unwrap();
+        inner.substance_groups.push(
+            SubstanceGroup::new(
+                crate::SubstanceGroupId::new(0),
+                crate::SubstanceGroupKind::Generic(PropertyText::from_bytes(b"\xff")),
+            )
+            .with_atoms(vec![AtomId::new(0)]),
+        );
+        inner.source_ring_info = crate::SourceRingInfo {
+            initialized: true,
+            find_type: 2,
+            atom_members: vec![vec![0]],
+            atom_rings: vec![vec![AtomId::new(0)]],
+            ..Default::default()
+        };
+        let mut recursive = RecursiveStructureQuery::from_query_graph(inner, 41)
+            .with_source_smarts(PropertyText::from_bytes(b"\xff\0"));
+        recursive.insert_atom_index(-4);
+        recursive.insert_atom_index(8);
+        let predicate = QueryNode::And(vec![
+            QueryNode::Not(Box::new(QueryNode::Predicate(
+                AtomQueryPredicate::RecursiveSmarts(recursive),
+            ))),
+            QueryNode::Or(vec![]),
+        ]);
+        let outer_atom = QueryAtom::from_parts(
+            Atom::from_spec(AtomId::new(0), crate::AtomSpec::new(Element::C)),
+            predicate,
+        );
+        let graph = QueryGraph::from_parts(
+            vec![outer_atom],
+            vec![],
+            Vec::<(PropertyText, crate::PropertyValue)>::new(),
+            vec![],
+            vec![],
+            vec![],
+        )
+        .unwrap();
+        let exact = graph.copy_stored_state();
+        assert_eq!(exact, graph);
+        let source_copy = graph.clone();
+        assert_ne!(
+            source_copy, graph,
+            "source Clone must retain its quick-copy semantics"
+        );
+        let QueryNode::And(children) = exact.atoms()[0].predicate() else {
+            panic!("And")
+        };
+        let QueryNode::Not(child) = &children[0] else {
+            panic!("Not")
+        };
+        let QueryNode::Predicate(AtomQueryPredicate::RecursiveSmarts(recursive)) = child.as_ref()
+        else {
+            panic!("recursive")
+        };
+        assert_eq!(recursive.source_smarts().unwrap().as_bytes(), b"\xff\0");
+        assert_eq!(
+            recursive.atom_indices().iter().copied().collect::<Vec<_>>(),
+            vec![-4, 8]
+        );
+        assert_eq!(recursive.serial_number(), 41);
+        let nested = recursive.query_graph().unwrap();
+        assert_eq!(nested.atoms()[0].temporary_flags(), u64::MAX);
+        assert_eq!(
+            nested.conformers_2d()[0].coordinates()[0][0].to_bits(),
+            (-0.0f64).to_bits()
+        );
+        assert_eq!(
+            nested.source_conformer_order(),
+            Some(&[crate::CoordinateDimension::TwoD][..])
+        );
+        assert_eq!(nested.stereo_groups()[0].write_id(), 9);
+        assert_eq!(nested.substance_groups.len(), 1);
+        assert!(nested.source_ring_info().initialized);
+        assert_eq!(
+            graph, exact,
+            "snapshot must leave its borrowed input unchanged"
+        );
+    }
+    #[test]
+    fn recursive_indices_and_query_atom_flags_are_borrowed_exactly() {
+        let mut recursive = RecursiveStructureQuery::new();
+        recursive.insert_atom_index(-2);
+        recursive.insert_atom_index(7);
+        assert_eq!(
+            recursive.atom_indices().iter().copied().collect::<Vec<_>>(),
+            vec![-2, 7]
+        );
+        let mut atom = Atom::from_spec(AtomId::new(0), crate::AtomSpec::new(Element::C));
+        atom.set_temporary_flags(u64::MAX);
+        let mut query =
+            QueryAtom::from_parts(atom.clone(), QueryNode::Predicate(AtomQueryPredicate::Any));
+        query.replace_source_carrier_members_from(&atom);
+        assert_eq!(query.temporary_flags(), u64::MAX);
     }
 }

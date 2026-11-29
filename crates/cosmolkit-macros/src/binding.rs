@@ -234,6 +234,53 @@ impl Parse for JavascriptProjection {
     }
 }
 
+struct PythonOutputTransport {
+    kind: Ident,
+    rust_parameter: Ident,
+    python_parameter: Ident,
+    python_result: Ident,
+    python_attribute: Ident,
+}
+impl Parse for PythonOutputTransport {
+    fn parse(input: ParseStream<'_>) -> syn::Result<Self> {
+        let content;
+        braced!(content in input);
+        let (
+            mut kind,
+            mut rust_parameter,
+            mut python_parameter,
+            mut python_result,
+            mut python_attribute,
+        ) = (None, None, None, None, None);
+        while !content.is_empty() {
+            let key = content.call(Ident::parse_any)?;
+            content.parse::<Token![:]>()?;
+            match key.to_string().as_str() {
+                "kind" => set_once(&mut kind, content.parse()?, &key)?,
+                "rust_parameter" => set_once(&mut rust_parameter, content.parse()?, &key)?,
+                "python_parameter" => set_once(&mut python_parameter, content.parse()?, &key)?,
+                "python_result" => set_once(&mut python_result, content.parse()?, &key)?,
+                "python_attribute" => set_once(&mut python_attribute, content.parse()?, &key)?,
+                other => return Err(unknown_field(&key, "Python output transport", other)),
+            }
+            consume_comma(&content)?;
+        }
+        Ok(Self {
+            kind: required(kind, "python_output_transport.kind")?,
+            rust_parameter: required(rust_parameter, "python_output_transport.rust_parameter")?,
+            python_parameter: required(
+                python_parameter,
+                "python_output_transport.python_parameter",
+            )?,
+            python_result: required(python_result, "python_output_transport.python_result")?,
+            python_attribute: required(
+                python_attribute,
+                "python_output_transport.python_attribute",
+            )?,
+        })
+    }
+}
+
 struct BindingEntry {
     cfg_attrs: Vec<Attribute>,
     semantic_id: LitStr,
@@ -257,6 +304,7 @@ struct BindingEntry {
     properties: Vec<BindingProperty>,
     python_keywords: Option<BindingKeywordProjection>,
     python_adapters: Vec<PythonAdapter>,
+    python_output_transport: Option<PythonOutputTransport>,
     convenience: Option<Ident>,
 }
 
@@ -413,6 +461,7 @@ struct BindingEntryDraft {
     python_keywords: Option<BindingKeywordProjection>,
     python_adapters: Option<Vec<PythonAdapter>>,
     convenience: Option<Ident>,
+    python_output_transport: Option<PythonOutputTransport>,
 }
 
 impl Parse for BindingRegistry {
@@ -529,6 +578,9 @@ fn parse_binding_entry(
                 )?;
             }
             "python_keywords" => set_once(&mut draft.python_keywords, input.parse()?, &key)?,
+            "python_output_transport" => {
+                set_once(&mut draft.python_output_transport, input.parse()?, &key)?
+            }
             "python_adapters" => {
                 let values;
                 bracketed!(values in input);
@@ -751,6 +803,7 @@ fn finish_entry(cfg_attrs: Vec<Attribute>, draft: BindingEntryDraft) -> syn::Res
         python_keywords: draft.python_keywords,
         python_adapters: draft.python_adapters.unwrap_or_default(),
         convenience: draft.convenience,
+        python_output_transport: draft.python_output_transport,
     })
 }
 
@@ -894,6 +947,9 @@ fn validate_registry(entries: &[BindingEntry]) -> syn::Result<()> {
                     "python_native requires a native value projection without properties or object adapters",
                 ));
             }
+        }
+        if let Some(transport) = &entry.python_output_transport {
+            validate_python_output_transport(entry, transport, entries)?;
         }
         if !entry.python_adapters.is_empty() && entry.item != ItemClass::Type {
             return Err(syn::Error::new_spanned(
@@ -1389,6 +1445,175 @@ fn validate_callable(
         }
     }
     validate_signature(owner, rust, payload)
+}
+
+fn validate_python_output_transport(
+    entry: &BindingEntry,
+    transport: &PythonOutputTransport,
+    entries: &[BindingEntry],
+) -> syn::Result<()> {
+    let error = |message: &'static str| syn::Error::new_spanned(&entry.semantic_id, message);
+    if transport.kind != "float32_c2d" {
+        return Err(syn::Error::new_spanned(
+            &transport.kind,
+            "unknown Python output transport kind",
+        ));
+    }
+    if transport.rust_parameter != "output"
+        || transport.python_parameter != "out"
+        || transport.python_result != "BulkSimilarityResult"
+        || transport.python_attribute != "scores"
+    {
+        return Err(error(
+            "float32_c2d requires output -> optional out and BulkSimilarityResult.scores",
+        ));
+    }
+    let Some(callable) = &entry.callable else {
+        return Err(error("Python output transport requires a callable"));
+    };
+    if entry.owner != Owner::Module
+        || callable.kind != CallableKind::Module
+        || callable.state != StateModel::ValueReturning
+        || !matches!(callable.operation, OperationLink::None)
+    {
+        return Err(error(
+            "Python output transport requires an operation-free value-returning module callable",
+        ));
+    }
+    let ErrorType::Typed(error_type) = &callable.error else {
+        return Err(error(
+            "Python output transport requires a typed callable error",
+        ));
+    };
+    let mut matches = callable
+        .parameters
+        .iter()
+        .filter(|parameter| parameter.name == transport.rust_parameter);
+    let Some(parameter) = matches.next() else {
+        return Err(error("Python output transport sink parameter is missing"));
+    };
+    if matches.next().is_some() {
+        return Err(error(
+            "Python output transport sink parameter is duplicated",
+        ));
+    }
+    match &parameter.default {
+        ParameterDefault::Value(value) if tokens(value) == "none" => {}
+        _ => {
+            return Err(error(
+                "Python output transport destination must default to none",
+            ));
+        }
+    }
+    let Type::Reference(reference) = &parameter.ty else {
+        return Err(error(
+            "Python output transport sink must be a mutable FnMut reference",
+        ));
+    };
+    if reference.mutability.is_none() {
+        return Err(error(
+            "Python output transport sink must be a mutable FnMut reference",
+        ));
+    }
+    let Type::TraitObject(object) = reference.elem.as_ref() else {
+        return Err(error(
+            "Python output transport sink must be a mutable FnMut reference",
+        ));
+    };
+    if object.dyn_token.is_none() || object.bounds.len() != 1 {
+        return Err(error(
+            "Python output transport sink must be exactly dyn FnMut",
+        ));
+    }
+    let Some(syn::TypeParamBound::Trait(bound)) = object.bounds.first() else {
+        return Err(error(
+            "Python output transport sink must be exactly dyn FnMut",
+        ));
+    };
+    let Some(segment) = bound.path.segments.last() else {
+        return Err(error("Python output transport sink must be FnMut"));
+    };
+    if segment.ident != "FnMut" || bound.path.segments.len() != 1 {
+        return Err(error("Python output transport sink must be FnMut"));
+    }
+    let syn::PathArguments::Parenthesized(arguments) = &segment.arguments else {
+        return Err(error(
+            "Python output transport sink must have a typed tile and result",
+        ));
+    };
+    if arguments.inputs.len() != 1 {
+        return Err(error(
+            "Python output transport sink must take exactly one tile",
+        ));
+    }
+    let Some(Type::Reference(tile_reference)) = arguments.inputs.first().map(|arg| &arg.ty) else {
+        return Err(error(
+            "Python output transport tile must be a shared reference",
+        ));
+    };
+    if tile_reference.mutability.is_some() {
+        return Err(error(
+            "Python output transport tile must be a shared reference",
+        ));
+    }
+    let Type::Path(tile_path) = tile_reference.elem.as_ref() else {
+        return Err(error(
+            "Python output transport tile must be a concrete registered type",
+        ));
+    };
+    let ReturnType::Type(_, sink_return) = &arguments.output else {
+        return Err(error(
+            "Python output transport sink must return Result<(), error>",
+        ));
+    };
+    let expected_return: Type = syn::parse_quote!(Result<(), #error_type>);
+    if signature_metadata_tokens(sink_return) != signature_metadata_tokens(&expected_return) {
+        return Err(error(
+            "Python output transport sink error must match callable error",
+        ));
+    }
+    let tile = entries
+        .iter()
+        .find(|row| row.item == ItemClass::Type && tokens(&row.rust) == tokens(&tile_path.path))
+        .ok_or_else(|| error("Python output transport tile type is not registered"))?;
+    if tile.feature.value() != entry.feature.value()
+        || tile
+            .requires
+            .iter()
+            .map(LitStr::value)
+            .collect::<HashSet<_>>()
+            != entry
+                .requires
+                .iter()
+                .map(LitStr::value)
+                .collect::<HashSet<_>>()
+    {
+        return Err(error(
+            "Python output transport tile capability gate disagrees with callable",
+        ));
+    }
+    for (name, expected) in [
+        ("row_offset", "usize"),
+        ("column_offset", "usize"),
+        ("rows", "usize"),
+        ("columns", "usize"),
+        ("values", "&[f32]"),
+    ] {
+        let field = tile.properties.iter().find(|field| field.name == name)
+            .ok_or_else(|| error("Python output transport tile requires offset, dimension, and float32 value getters"))?;
+        let ReturnType::Type(_, actual) = &field.signature.output else {
+            return Err(error(
+                "Python output transport tile getter has incompatible payload",
+            ));
+        };
+        let expected: Type = syn::parse_str(expected).expect("fixed transport type");
+        if signature_metadata_tokens(actual) != signature_metadata_tokens(&expected) {
+            return Err(error(
+                "Python output transport tile getter has incompatible payload",
+            ));
+        }
+    }
+    Ok(())
 }
 
 fn validate_signature(owner: Owner, rust: &Path, payload: &CallablePayload) -> syn::Result<()> {
@@ -1915,6 +2140,21 @@ fn expand_registry(registry: BindingRegistry) -> syn::Result<proc_macro2::TokenS
                     OperationLink::None => quote!(None),
                     OperationLink::Id(id) => quote!(Some(#id)),
                 };
+                let python_output_transport = match &entry.python_output_transport {
+                    Some(transport) => {
+                        let rust_parameter = transport.rust_parameter.to_string();
+                        let python_parameter = transport.python_parameter.to_string();
+                        let python_result = transport.python_result.to_string();
+                        let python_attribute = transport.python_attribute.to_string();
+                        quote!(Some(crate::BindingPythonOutputTransport {
+                            kind: crate::BindingPythonOutputTransportKind::Float32C2d,
+                            rust_parameter: #rust_parameter, python_parameter: #python_parameter,
+                            python_result: #python_result, python_attribute: #python_attribute,
+                            none_allocates: true,
+                        }))
+                    }
+                    None => quote!(None),
+                };
                 let receiver = match payload.receiver {
                     Some(Receiver::Shared) => quote!(Some(crate::BindingReceiver::Shared)),
                     Some(Receiver::Mutable) => quote!(Some(crate::BindingReceiver::Mutable)),
@@ -1925,6 +2165,7 @@ fn expand_registry(registry: BindingRegistry) -> syn::Result<proc_macro2::TokenS
                     quote!(Some(crate::BindingCallableContract {
                         kind: #kind, receiver: #receiver, parameters: &[#(#parameters),*], output_type: stringify!(#output),
                         error_type: #error, state_model: #state, operation_semantic_id: #operation,
+                        python_output_transport: #python_output_transport,
                     })),
                     quote!(None),
                 )

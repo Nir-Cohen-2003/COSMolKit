@@ -52,7 +52,10 @@ fn canonical_signatures_defaults_and_native_registration() {
         .iter()
         .filter(|row| row.feature == "cap-msready")
         .collect();
-    assert_eq!(rows.len(), 26); // all 24 nested vocabulary types plus two methods
+    assert_eq!(
+        rows.len(),
+        if cfg!(feature = "cap-batch") { 38 } else { 34 }
+    );
     assert!(rows.iter().all(|row| row.status == FunctionStatus::Native));
 }
 
@@ -126,4 +129,157 @@ fn explicit_metadata_and_failure_evidence_survive_the_facade() {
         original: None,
         evidence: failure.evidence,
     };
+}
+
+#[test]
+fn smiles_text_preserves_native_parser_and_archival_metadata() {
+    let params = MsReadyParams {
+        record_id: Some("record".into()),
+        original_smiles: Some("archival".into()),
+        ..Default::default()
+    };
+    for text in ["CCO.CCO.CN", "[CH3]", "[Na+].[Cl-]", "C>>O"] {
+        assert_eq!(
+            cosmolkit::msready_from_smiles(text, &params),
+            cosmolkit_msready::standardize_smiles(text, &params)
+        );
+    }
+    let result = cosmolkit::msready_from_smiles("[CH3]", &params).unwrap();
+    assert_eq!(result.input_link.source_smiles.as_deref(), Some("[CH3]"));
+    assert_eq!(
+        result.input_link.original_smiles.as_deref(),
+        Some("archival")
+    );
+    let err = cosmolkit::msready_from_smiles("C>>O", &params).unwrap_err();
+    assert_eq!(
+        err.evidence.input_link.source_smiles.as_deref(),
+        Some("C>>O")
+    );
+}
+
+#[cfg(feature = "cap-batch")]
+#[test]
+fn ordered_smiles_batch_keeps_native_results_and_failures_across_pools() {
+    use cosmolkit::{MsReadyBatchInputParams, MsReadyBatchParams, msready_from_smiles_list};
+    let smiles: Vec<String> = ["CCO.CCO.CN", "C>>O", "[Na+].[Cl-]", "[2H]O[2H]", "[CH3]"]
+        .into_iter()
+        .cycle()
+        .take(40)
+        .map(str::to_owned)
+        .collect();
+    let params: Vec<MsReadyParams> = smiles
+        .iter()
+        .enumerate()
+        .map(|(index, _)| MsReadyParams {
+            record_id: Some(format!("id-{index}")),
+            original_smiles: Some(format!("archive-{index}")),
+            ..Default::default()
+        })
+        .collect();
+    let expected: Vec<_> = smiles
+        .iter()
+        .zip(&params)
+        .map(|(text, param)| cosmolkit::msready_from_smiles(text, param))
+        .collect();
+    for jobs in [None, Some(1), Some(2), Some(4)] {
+        let execution = MsReadyBatchParams {
+            n_jobs: jobs,
+            progress_bar: false,
+        };
+        let result = msready_from_smiles_list(
+            &smiles,
+            &MsReadyBatchInputParams::PerInput(params.clone()),
+            &execution,
+        )
+        .unwrap();
+        assert_eq!(result.records.len(), smiles.len());
+        for (index, (record, expected)) in result.records.iter().zip(&expected).enumerate() {
+            assert_eq!(record.index, index);
+            assert_eq!(record.result.as_ref(), expected.as_ref().ok());
+            assert_eq!(record.error.as_ref(), expected.as_ref().err());
+            assert_eq!(result.valid_mask[index], expected.is_ok());
+        }
+        assert!(matches!(
+            result.records[2].result.as_ref().unwrap().status,
+            MsReadyStatus::NoEligibleComponent
+        ));
+        let shared = MsReadyParams {
+            record_id: Some("same".into()),
+            ..Default::default()
+        };
+        let result = msready_from_smiles_list(
+            &smiles[..2],
+            &MsReadyBatchInputParams::Shared(shared.clone()),
+            &execution,
+        )
+        .unwrap();
+        assert_eq!(
+            result.records[0]
+                .result
+                .as_ref()
+                .unwrap()
+                .input_link
+                .record_id,
+            shared.record_id
+        );
+        assert_eq!(
+            result.records[1]
+                .error
+                .as_ref()
+                .unwrap()
+                .evidence
+                .input_link
+                .record_id,
+            shared.record_id
+        );
+    }
+    let valid = MsReadyBatchParams::default();
+    assert!(
+        msready_from_smiles_list(
+            &[],
+            &MsReadyBatchInputParams::PerInput(vec![MsReadyParams::default()]),
+            &valid
+        )
+        .is_err()
+    );
+    assert!(
+        msready_from_smiles_list(
+            &[],
+            &MsReadyBatchInputParams::Shared(MsReadyParams::default()),
+            &MsReadyBatchParams {
+                n_jobs: Some(0),
+                progress_bar: false
+            }
+        )
+        .is_err()
+    );
+    assert!(
+        msready_from_smiles_list(
+            &[],
+            &MsReadyBatchInputParams::Shared(MsReadyParams::default()),
+            &valid
+        )
+        .unwrap()
+        .records
+        .is_empty()
+    );
+}
+
+#[test]
+fn registered_payload_properties_are_compiler_checked() {
+    for (name, field) in [
+        ("MsReadyResult", "run_info"),
+        ("MsReadyEvent", "topology_mapping"),
+        ("MsReadyFailure", "evidence"),
+        ("MsReadyStatus", "tag"),
+        ("MsReadyProtonCarrier", "isotope"),
+        ("TopologyMapping", "atoms"),
+    ] {
+        assert!(
+            cosmolkit::BINDING_CONTRACT_PROPERTIES
+                .iter()
+                .any(|row| row.type_semantic_id == format!("types.{name}") && row.name == field),
+            "{name}.{field}"
+        );
+    }
 }

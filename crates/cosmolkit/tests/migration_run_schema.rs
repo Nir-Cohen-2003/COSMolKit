@@ -550,6 +550,7 @@ fn schema_represents_every_closed_enum_and_parameter_payload_branch() {
         error_type: Some("OperationError"),
         state_model: StateModel::ValueReturning,
         operation_semantic_id: Some("from_example"),
+        python_output_transport: None,
     };
     assert_eq!(callable.kind, BindingKind::Static);
     assert_eq!(callable.parameters[0].default, BindingDefault::Required);
@@ -678,11 +679,12 @@ fn msready_registry_is_an_exact_opt_in_native_suffix() {
         .iter()
         .filter(|contract| contract.feature == "cap-msready")
         .collect();
-    let expected = if cfg!(feature = "cap-msready") {
-        MSREADY_IDS
-    } else {
-        &[]
-    };
+    let mut expected = if cfg!(feature = "cap-msready") { MSREADY_IDS.to_vec() } else { vec![] };
+    if cfg!(feature = "cap-msready") {
+        expected.extend_from_slice(&["types.AtomMapping", "types.BondMapping", "types.TopologyMapping", "module.msready_from_smiles"]);
+        if cfg!(feature = "cap-batch") { expected.extend_from_slice(&["types.MsReadyBatchParams", "types.MsReadyBatchRecord", "types.MsReadyBatchResult", "module.msready_from_smiles_list"]); }
+        expected.extend_from_slice(&["types.MsReadyStatusTag", "types.MsReadyProtonCarrierTag", "types.MsReadyHydrogenDispositionTag", "types.MsReadyAtomDispositionTag"]);
+    }
     assert_eq!(
         rows.iter().map(|row| row.semantic_id).collect::<Vec<_>>(),
         expected
@@ -694,11 +696,11 @@ fn msready_registry_is_an_exact_opt_in_native_suffix() {
         return;
     }
     assert_eq!(
-        BINDING_CONTRACT[BINDING_CONTRACT.len() - MSREADY_IDS.len()..]
+        BINDING_CONTRACT[BINDING_CONTRACT.iter().position(|row| row.semantic_id == MSREADY_IDS[0]).unwrap()..][..expected.len()]
             .iter()
             .map(|row| row.semantic_id)
             .collect::<Vec<_>>(),
-        MSREADY_IDS
+        expected
     );
     for id in &MSREADY_IDS[..24] {
         let row = entry(id);

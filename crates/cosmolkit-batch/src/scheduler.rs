@@ -101,29 +101,117 @@ pub fn run_indexed<T: Send>(
     //                 .collect()
     // An indexed range preserves the same ordered collection and one work/tick
     // per row, including failures. One result allocation; no molecule cloning.
-    let progress = progress_bar
-        .unwrap_or(false)
-        .then(|| BatchProgressBar::new(total, message));
-    let result = parallel(n_jobs, || {
-        (0..total)
-            .into_par_iter()
-            .map(|index| {
-                let value = work(index);
-                if let Some(progress) = &progress {
-                    progress.inc(1);
-                }
-                value
-            })
-            .collect()
-    });
-    if let Some(progress) = progress {
-        progress.finish();
+    let executor = IndexedExecutor::new(n_jobs)?;
+    Ok(executor.run_indexed(total, progress_bar, message, work))
+}
+
+/// Reusable selected Rayon pool for bounded ordered detached work.
+pub struct IndexedExecutor {
+    workers: usize,
+    pool: Option<Arc<rayon::ThreadPool>>,
+}
+
+impl IndexedExecutor {
+    pub fn new(n_jobs: Option<usize>) -> Result<Self, BatchValidationError> {
+        if n_jobs == Some(0) {
+            return Err(BatchValidationError::parameter("n_jobs", "n_jobs must be >= 1"));
+        }
+        let workers = n_jobs.unwrap_or(1);
+        #[cfg(not(target_arch = "wasm32"))]
+        let pool = Some(selected_pool(&POOL, workers)?);
+        #[cfg(target_arch = "wasm32")]
+        let pool = if workers == 1 { None } else { Some(selected_pool(&POOL, workers)?) };
+        Ok(Self { workers, pool })
     }
-    result
+
+    pub fn thread_count(&self) -> usize { self.workers }
+
+    fn install<R: Send>(&self, f: impl FnOnce() -> R + Send) -> R {
+        if rayon::current_thread_index().is_some() && rayon::current_num_threads() == self.workers {
+            return f();
+        }
+        match &self.pool { Some(pool) => pool.install(f), None => f() }
+    }
+
+    /// Run all indexed items and collect them in input order.
+    pub fn run_indexed<T: Send>(
+        &self,
+        total: usize,
+        progress_bar: Option<bool>,
+        message: &'static str,
+        work: impl Fn(usize) -> T + Send + Sync,
+    ) -> Vec<T> {
+        // COSMolKit❗✔️: d892ec3 properties/batch.rs::transform_with_options:
+        //             self.records
+        //                 .par_iter()
+        //                 .enumerate()
+        //                 .map(|(index, record)| {
+        //                     tick_progress(progress);
+        //                     out
+        //                 })
+        //                 .collect()
+        // Indexed collection preserves order; one caller-owned pool is reused across calls.
+        let progress = progress_bar
+            .unwrap_or(false)
+            .then(|| BatchProgressBar::new(total, message));
+        let result = self.install(|| {
+            (0..total)
+                .into_par_iter()
+                .map(|index| {
+                    let value = work(index);
+                    if let Some(progress) = &progress {
+                        progress.inc(1);
+                    }
+                    value
+                })
+                .collect()
+        });
+        if let Some(progress) = progress {
+            progress.finish();
+        }
+        result
+    }
 }
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+    use std::time::Duration;
+
+    #[test]
+    fn reusable_executor_retains_order_and_pool_across_work() {
+        for jobs in [None, Some(1), Some(2)] {
+            let executor = IndexedExecutor::new(jobs).unwrap();
+            assert!(executor.thread_count() > 0);
+            if let Some(jobs) = jobs {
+                assert_eq!(executor.thread_count(), jobs);
+            }
+            let first = executor.run_indexed(8, None, "test", |index| {
+                std::thread::sleep(Duration::from_millis((7 - index) as u64));
+                index * 2
+            });
+            assert_eq!(first, (0..8).map(|index| index * 2).collect::<Vec<_>>());
+            assert!(
+                executor
+                    .run_indexed(0, None, "test", |index| index)
+                    .is_empty()
+            );
+            assert_eq!(
+                executor.run_indexed(3, Some(false), "test", |index| index + 10),
+                vec![10, 11, 12]
+            );
+        }
+    }
+
+    #[test]
+    fn reusable_executor_rejects_zero_jobs_even_for_empty_work() {
+        assert!(IndexedExecutor::new(Some(0)).is_err());
+        assert!(run_indexed(0, Some(0), None, "test", |index| index).is_err());
+    }
+}
+
+#[cfg(test)]
+mod upstream_tests {
     use super::*;
 
     #[test]

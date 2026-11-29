@@ -31,6 +31,125 @@ impl Molecule {
     }
 }
 
+/// Standardizes the actual SMILES text through the Native owner parser.
+pub fn msready_from_smiles(
+    smiles: &str,
+    params: &MsReadyParams,
+) -> Result<MsReadyResult, MsReadyFailure> {
+    cosmolkit_msready::standardize_smiles(smiles, params)
+}
+
+#[cfg(feature = "cap-batch")]
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum MsReadyBatchInputParams {
+    Shared(MsReadyParams),
+    PerInput(Vec<MsReadyParams>),
+}
+
+#[cfg(feature = "cap-batch")]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct MsReadyBatchParams {
+    pub n_jobs: Option<usize>,
+    pub progress_bar: bool,
+}
+
+#[cfg(feature = "cap-batch")]
+#[derive(Clone, Debug, PartialEq)]
+pub struct MsReadyBatchRecord {
+    pub index: usize,
+    pub result: Option<MsReadyResult>,
+    pub error: Option<MsReadyFailure>,
+}
+
+#[cfg(feature = "cap-batch")]
+#[derive(Clone, Debug, PartialEq)]
+pub struct MsReadyBatchResult {
+    pub records: Vec<MsReadyBatchRecord>,
+    pub valid_mask: Vec<bool>,
+}
+
+#[cfg(feature = "cap-batch")]
+impl MsReadyBatchParams {
+    pub fn n_jobs(&self) -> Option<usize> {
+        self.n_jobs
+    }
+    pub fn progress_bar(&self) -> bool {
+        self.progress_bar
+    }
+}
+
+#[cfg(feature = "cap-batch")]
+impl MsReadyBatchRecord {
+    pub fn index(&self) -> usize {
+        self.index
+    }
+    pub fn result(&self) -> Option<&MsReadyResult> {
+        self.result.as_ref()
+    }
+    pub fn error(&self) -> Option<&MsReadyFailure> {
+        self.error.as_ref()
+    }
+}
+
+#[cfg(feature = "cap-batch")]
+impl MsReadyBatchResult {
+    pub fn records(&self) -> &[MsReadyBatchRecord] {
+        &self.records
+    }
+    pub fn valid_mask(&self) -> &[bool] {
+        &self.valid_mask
+    }
+}
+
+/// Standardizes every input in order, retaining individual native failures.
+#[cfg(feature = "cap-batch")]
+pub fn msready_from_smiles_list(
+    smiles: &[String],
+    params: &MsReadyBatchInputParams,
+    execution: &MsReadyBatchParams,
+) -> Result<MsReadyBatchResult, crate::BatchValidationError> {
+    if let MsReadyBatchInputParams::PerInput(per_input) = params {
+        if per_input.len() != smiles.len() {
+            return Err(crate::BatchValidationError::parameter(
+                "params",
+                "per-input parameters must match the input length",
+            ));
+        }
+    }
+    let records = cosmolkit_batch::run_indexed(
+        smiles.len(),
+        execution.n_jobs,
+        Some(execution.progress_bar),
+        "MSReady",
+        |index| {
+            let row_params = match params {
+                MsReadyBatchInputParams::Shared(shared) => shared,
+                MsReadyBatchInputParams::PerInput(per_input) => &per_input[index],
+            };
+            match msready_from_smiles(&smiles[index], row_params) {
+                Ok(result) => MsReadyBatchRecord {
+                    index,
+                    result: Some(result),
+                    error: None,
+                },
+                Err(error) => MsReadyBatchRecord {
+                    index,
+                    result: None,
+                    error: Some(error),
+                },
+            }
+        },
+    )?;
+    let valid_mask = records
+        .iter()
+        .map(|record| record.result.is_some())
+        .collect();
+    Ok(MsReadyBatchResult {
+        records,
+        valid_mask,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

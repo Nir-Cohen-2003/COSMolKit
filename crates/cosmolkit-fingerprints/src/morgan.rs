@@ -1350,6 +1350,16 @@ pub fn validate_morgan_batch_params(params: &MorganGeneratorParams) -> Result<()
     Ok(())
 }
 
+/// Validate the source-defined dense-output bounds without constructing a molecule.
+pub fn validate_morgan_dense_output(params: &MorganGeneratorParams) -> Result<(), MorganError> {
+    crate::generator::validate_dense_count_simulation(
+        params.count_simulation,
+        &params.count_bounds,
+        params.fp_size,
+    )
+    .map_err(Into::into)
+}
+
 /// Morgan-specific and shared fingerprint generator options.
 ///
 /// This type is defined inside the private `morgan` module. Public visibility

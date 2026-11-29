@@ -123,7 +123,7 @@ pub use layered::{
 };
 pub use morgan::{
     MorganAtomInvariants, MorganCall, MorganGeneratorParams, morgan_bits, morgan_count,
-    morgan_sparse_bits, morgan_sparse_count, validate_morgan_batch_params,
+    morgan_sparse_bits, morgan_sparse_count, validate_morgan_batch_params, validate_morgan_dense_output,
 };
 pub use packed_codes::{atom_pair_code, topological_torsion_code, topological_torsion_hash};
 pub use prepared::MorganPreparedInput;
@@ -488,3 +488,29 @@ pub use topological_torsion::__configuration_TopologicalTorsionGeneratorParams;
 pub use atom_pair::__configuration_AtomPairAtomInvariantsGenerator;
 #[doc(hidden)]
 pub use avalon::__configuration_AvalonFingerprintParams;
+/// Describes caller-supplied Morgan feature queries without cloning or normalization.
+#[doc(hidden)]
+pub fn morgan_feature_patterns_parameter_metadata(
+    patterns: &[QueryGraph],
+) -> Vec<serde_json::Value> {
+    patterns
+        .iter()
+        .map(cosmolkit_search::query_graph_parameter_metadata)
+        .collect()
+}
+
+#[cfg(test)]
+mod morgan_parameter_metadata_tests {
+    use super::*;
+    #[test]
+    fn feature_pattern_descriptors_preserve_order_and_empty() {
+        let carbon = cosmolkit_search::parse_smarts("[#6]", &Default::default()).unwrap();
+        let oxygen = cosmolkit_search::parse_smarts("[#8]", &Default::default()).unwrap();
+        let first = morgan_feature_patterns_parameter_metadata(&[carbon.clone(), oxygen.clone()]);
+        let reversed = morgan_feature_patterns_parameter_metadata(&[oxygen, carbon]);
+        assert_ne!(first, reversed);
+        assert_eq!(first[0]["schema"], "cosmolkit-query-graph-parameters");
+        assert_eq!(first[0], reversed[1]);
+        assert!(morgan_feature_patterns_parameter_metadata(&[]).is_empty());
+    }
+}

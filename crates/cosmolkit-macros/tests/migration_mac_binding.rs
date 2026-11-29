@@ -117,6 +117,19 @@ enum BindingReceiver {
     Mutable,
     Owned,
 }
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum BindingPythonOutputTransportKind {
+    Float32C2d,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct BindingPythonOutputTransport {
+    kind: BindingPythonOutputTransportKind,
+    rust_parameter: &'static str,
+    python_parameter: &'static str,
+    python_result: &'static str,
+    python_attribute: &'static str,
+    none_allocates: bool,
+}
 struct BindingCallableContract {
     kind: BindingKind,
     receiver: Option<BindingReceiver>,
@@ -125,6 +138,7 @@ struct BindingCallableContract {
     error_type: Option<&'static str>,
     state_model: StateModel,
     operation_semantic_id: Option<&'static str>,
+    python_output_transport: Option<BindingPythonOutputTransport>,
 }
 enum BindingTypeRole {
     Value,
@@ -1475,4 +1489,170 @@ fn standalone_keyword_projection_keeps_data_inputs_and_one_typed_configuration()
             .to_string()
             .contains("exactly one")
     );
+}
+
+fn transport_fixture() -> String {
+    r#"
+    { semantic_id: "types.SimilarityTile", item: type, owner: type_, rust: crate::SimilarityTile,
+      python: "SimilarityTile", javascript: "SimilarityTile", feature: "test", role: result,
+      properties: [
+        {name: row_offset, rust: crate::SimilarityTile::row_offset, signature: for<'a> fn(&'a crate::SimilarityTile) -> usize},
+        {name: column_offset, rust: crate::SimilarityTile::column_offset, signature: for<'a> fn(&'a crate::SimilarityTile) -> usize},
+        {name: rows, rust: crate::SimilarityTile::rows, signature: for<'a> fn(&'a crate::SimilarityTile) -> usize},
+        {name: columns, rust: crate::SimilarityTile::columns, signature: for<'a> fn(&'a crate::SimilarityTile) -> usize},
+        {name: values, rust: crate::SimilarityTile::values, signature: for<'a> fn(&'a crate::SimilarityTile) -> &'a [f32]}
+      ] },
+    { semantic_id: "module.cross_similarity", item: callable, owner: module, rust: crate::cross_similarity,
+      python: "cross_similarity", javascript: "crossSimilarity", feature: "test", kind: module,
+      parameters: [{name: output, type: &mut dyn FnMut(&crate::SimilarityTile) -> Result<(), crate::BulkSimilarityError>, default: none}],
+      output: crate::BulkSimilaritySummary, error: crate::BulkSimilarityError, state: value_returning, operation: none,
+      signature: for<'a> fn(&'a mut dyn FnMut(&crate::SimilarityTile) -> Result<(), crate::BulkSimilarityError>) -> Result<crate::BulkSimilaritySummary, crate::BulkSimilarityError>,
+      python_output_transport: {kind: float32_c2d, rust_parameter: output, python_parameter: out, python_result: BulkSimilarityResult, python_attribute: scores} }
+    "#.into()
+}
+
+#[test]
+fn output_transport_accepts_only_the_exact_module_sink_contract() {
+    let source = transport_fixture();
+    let generated = compact(expand_binding_contract(registry_with(&source)).unwrap());
+    assert!(generated.contains("BindingPythonOutputTransportKind::Float32C2d"));
+    assert!(generated.contains("none_allocates:true"));
+    for (old, new, expected) in [
+        (
+            "kind: float32_c2d",
+            "kind: mystery",
+            "unknown Python output transport kind",
+        ),
+        (
+            "python_parameter: out",
+            "python_parameter: dest",
+            "float32_c2d requires",
+        ),
+        (
+            "python_result: BulkSimilarityResult",
+            "python_result: Other",
+            "float32_c2d requires",
+        ),
+        (
+            "python_attribute: scores",
+            "python_attribute: data",
+            "float32_c2d requires",
+        ),
+        (
+            "rust_parameter: output",
+            "rust_parameter: missing",
+            "float32_c2d requires",
+        ),
+        (
+            "name: output, type:",
+            "name: missing, type:",
+            "sink parameter is missing",
+        ),
+        (
+            "&mut dyn FnMut(&crate::SimilarityTile)",
+            "&dyn FnMut(&crate::SimilarityTile)",
+            "mutable FnMut",
+        ),
+        (
+            "dyn FnMut(&crate::SimilarityTile)",
+            "dyn Fn(&crate::SimilarityTile)",
+            "must be FnMut",
+        ),
+        (
+            "default: none}],",
+            "default: required}],",
+            "destination must default to none",
+        ),
+        (
+            "name: values, rust: crate::SimilarityTile::values, signature: for<'a> fn(&'a crate::SimilarityTile) -> &'a [f32]",
+            "name: values, rust: crate::SimilarityTile::values, signature: for<'a> fn(&'a crate::SimilarityTile) -> &'a [f64]",
+            "incompatible payload",
+        ),
+        (
+            "kind: module,",
+            "kind: static_,",
+            "operation-free value-returning module callable",
+        ),
+        (
+            "rust_parameter: output,",
+            "rust_parameter: output, rust_parameter: output,",
+            "duplicate binding field",
+        ),
+    ] {
+        assert!(source.contains(old), "fixture missing {old}");
+        let actual = error_for(registry_with(&source.replacen(old, new, 1)));
+        assert!(actual.contains(expected), "{old}: {actual}");
+    }
+    let bad_error = source.replacen(
+        "FnMut(&crate::SimilarityTile) -> Result<(), crate::BulkSimilarityError>, default",
+        "FnMut(&crate::SimilarityTile) -> Result<(), OtherError>, default",
+        1,
+    );
+    assert!(error_for(registry_with(&bad_error)).contains("sink error must match callable error"));
+    let missing_tile = source[source
+        .find("{ semantic_id: \"module.cross_similarity\"")
+        .unwrap()..]
+        .to_owned();
+    assert!(error_for(registry_with(&missing_tile)).contains("tile type is not registered"));
+    let type_transport = source.replacen("role: result,", "role: result, python_output_transport: {kind: float32_c2d, rust_parameter: output, python_parameter: out, python_result: BulkSimilarityResult, python_attribute: scores},", 1);
+    assert!(error_for(registry_with(&type_transport)).contains("requires a callable"));
+}
+
+#[test]
+fn output_transport_real_signature_compiles_and_mismatch_fails() {
+    use std::{
+        fs,
+        process::Command,
+        sync::atomic::{AtomicUsize, Ordering},
+    };
+    static NEXT: AtomicUsize = AtomicUsize::new(0);
+    let generated = expand_binding_contract(registry_with(&transport_fixture()))
+        .unwrap()
+        .to_string();
+    let prelude = r#"
+#![allow(dead_code, non_upper_case_globals)]
+struct SimilarityTile;
+impl SimilarityTile { fn row_offset(&self)->usize {0} fn column_offset(&self)->usize {0} fn rows(&self)->usize {0} fn columns(&self)->usize {0} fn values(&self)->&[f32] {&[]} }
+struct BulkSimilarityError;
+struct BulkSimilaritySummary;
+enum BindingItem { Callable, Type } enum BindingOwner { Module, Type } enum BindingKind { Module }
+enum BindingDefault { Required, Value(&'static str) } enum BindingReceiver { Shared, Mutable, Owned }
+enum BindingTypeRole { Value, Parameter, Result, Error } enum FunctionStatus { Native, Experimental }
+enum StateModel { ValueReturning, InPlace, ReadOnly } enum BindingPropertyAccess { Getter, Setter }
+enum BindingPythonOutputTransportKind { Float32C2d }
+enum BindingJavascriptProjection { Runtime }
+struct BindingPythonOutputTransport { kind: BindingPythonOutputTransportKind, rust_parameter: &'static str, python_parameter: &'static str, python_result: &'static str, python_attribute: &'static str, none_allocates: bool }
+struct BindingParameterContract { name: &'static str, type_name: &'static str, default: BindingDefault }
+struct BindingCallableContract { kind: BindingKind, receiver: Option<BindingReceiver>, parameters: &'static [BindingParameterContract], output_type: &'static str, error_type: Option<&'static str>, state_model: StateModel, operation_semantic_id: Option<&'static str>, python_output_transport: Option<BindingPythonOutputTransport> }
+struct BindingContractEntry { semantic_id: &'static str, item: BindingItem, owner: BindingOwner, rust_path: &'static str, python_name: &'static str, python_native: Option<&'static str>, python_configuration: Option<&'static [()]>, python_property: Option<BindingPropertyAccess>, javascript_name: &'static str, javascript_property: Option<BindingPropertyAccess>, javascript_setter: Option<&'static str>, javascript_projection: BindingJavascriptProjection, feature: &'static str, required_capabilities: &'static [&'static str], status: FunctionStatus, callable: Option<BindingCallableContract>, type_role: Option<BindingTypeRole> }
+struct BindingPropertyContract { type_semantic_id: &'static str, name: &'static str, rust_path: &'static str, output_type: &'static str }
+"#;
+    let good = "fn cross_similarity(_: &mut dyn FnMut(&SimilarityTile) -> Result<(), BulkSimilarityError>) -> Result<BulkSimilaritySummary, BulkSimilarityError> { Ok(BulkSimilaritySummary) }";
+    let bad = "fn cross_similarity(_: &mut dyn FnMut(&SimilarityTile) -> Result<(), BulkSimilarityError>) -> Result<u8, BulkSimilarityError> { Ok(1) }";
+    let wrong_sink = "fn cross_similarity(_: &dyn Fn(&SimilarityTile) -> Result<(), BulkSimilarityError>) -> Result<BulkSimilaritySummary, BulkSimilarityError> { Ok(BulkSimilaritySummary) }";
+    for (body, should_pass) in [(good, true), (bad, false), (wrong_sink, false)] {
+        let dir = std::env::temp_dir().join(format!(
+            "cosmolkit-output-transport-{}-{}",
+            std::process::id(),
+            NEXT.fetch_add(1, Ordering::Relaxed)
+        ));
+        fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("fixture.rs");
+        fs::write(&path, format!("{prelude}\n{body}\n{generated}")).unwrap();
+        let output = Command::new(std::env::var_os("RUSTC").unwrap_or_else(|| "rustc".into()))
+            .args(["--edition=2024", "--crate-type=lib", "--out-dir"])
+            .arg(&dir)
+            .arg(&path)
+            .output()
+            .unwrap();
+        assert_eq!(
+            output.status.success(),
+            should_pass,
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        if !should_pass {
+            assert!(String::from_utf8_lossy(&output.stderr).contains("mismatched types"));
+        }
+    }
 }

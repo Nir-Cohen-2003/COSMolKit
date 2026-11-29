@@ -1,6 +1,9 @@
 //! SMARTS/search algorithms over detached query and topology values.
 
 mod brics;
+mod query_parameter_metadata;
+#[doc(hidden)]
+pub use query_parameter_metadata::query_graph_parameter_metadata;
 mod cx_lowering;
 mod cx_offsets;
 mod generic_groups;
