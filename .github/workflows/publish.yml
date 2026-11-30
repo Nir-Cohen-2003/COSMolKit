@@ -45,17 +45,7 @@ jobs:
 
             - name: Generate pyi stubs (release pipeline only)
               run: |
-                  python python/build_stubs.py
-
-            - name: Upload pyi artifact
-              uses: actions/upload-artifact@v4
-              with:
-                  name: python-stubs
-                  path: |
-                      python/artifacts/smoke/package/cosmolkit/__init__.py
-                      python/artifacts/smoke/package/cosmolkit/__init__.pyi
-                      python/artifacts/smoke/package/cosmolkit/py.typed
-                  if-no-files-found: error
+                  python python/build_stubs.py --check-package
 
     build-wasm:
         name: build and test npm presets
@@ -166,12 +156,6 @@ jobs:
 
         steps:
             - uses: actions/checkout@v4
-
-            - name: Download pyi stubs
-              uses: actions/download-artifact@v4
-              with:
-                  name: python-stubs
-                  path: python/artifacts/smoke/package/cosmolkit
 
             - name: Setup CPython 3.11
               if: runner.os != 'Linux'
@@ -292,12 +276,6 @@ jobs:
 
         steps:
             - uses: actions/checkout@v4
-
-            - name: Download pyi stubs
-              uses: actions/download-artifact@v4
-              with:
-                  name: python-stubs
-                  path: python/artifacts/smoke/package/cosmolkit
 
             - name: Copy package documents for the sdist
               run: cp README.md LICENSE python/

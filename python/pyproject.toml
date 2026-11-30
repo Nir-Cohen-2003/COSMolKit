@@ -20,15 +20,6 @@ Issues = "https://github.com/cosmol-studio/COSMolKit/issues"
 
 [tool.maturin]
 module-name = "cosmolkit._native"
-python-source = "artifacts/smoke/package"
+python-source = "package"
 features = ["release-abi3-py39"]
-exclude = ["artifacts/smoke/package/cosmolkit/_native.so", "artifacts/smoke/package/cosmolkit/_native.pyd"]
-# Generated Python sources are ignored by Git; include these package files explicitly.
-include = [
-    { path = "cosmolkit/__init__.py", format = "wheel" },
-    { path = "cosmolkit/__init__.pyi", format = "wheel" },
-    { path = "cosmolkit/py.typed", format = "wheel" },
-    { path = "artifacts/smoke/package/cosmolkit/*.py", format = "sdist" },
-    { path = "artifacts/smoke/package/cosmolkit/*.pyi", format = "sdist" },
-    { path = "artifacts/smoke/package/cosmolkit/py.typed", format = "sdist" },
-]
+exclude = ["package/cosmolkit/_native*.so", "package/cosmolkit/_native*.pyd", "package/cosmolkit/__pycache__/**"]

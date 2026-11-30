@@ -32,14 +32,17 @@ cargo install pyo3-introspection --version 0.30.1 --locked --root target/pyo3-to
 
 ```bash
 .venv/bin/python python/build_stubs.py \
-    --extractor target/pyo3-tools/bin/pyo3-introspection
+    --extractor target/pyo3-tools/bin/pyo3-introspection --update-package
 ```
 
 This command compiles the Rust extension, extracts types and generates the Python
 package and `.pyi`. It does not run tests or build a wheel.
 
-The package is written to
-`python/artifacts/smoke/package/cosmolkit/`.
+The smoke package is written to `python/artifacts/smoke/package/cosmolkit/`.
+`--update-package` refreshes the three distribution sources in
+`python/package/cosmolkit/`; use `--check-package` instead to detect drift
+without updating them. Release and artifact workflows check these files before
+building. The explicit Pixi `stubs` task refreshes them.
 
 ## Check an existing build
 
@@ -64,7 +67,7 @@ including configuration fields and errors. Writes `python/artifacts/registry.jso
 
 ## Build and install a wheel
 
-After `build_stubs.py`, package the extension, `__init__.py`, `__init__.pyi` and `py.typed`:
+Package the extension, `__init__.py`, `__init__.pyi` and `py.typed`:
 
 ```bash
 .venv/bin/maturin build --release --manifest-path python/Cargo.toml \
@@ -174,7 +177,9 @@ pixi build --path pixi.toml --output-dir /tmp/cosmolkit-pixi-dist
 ```
 
 The build requires the complete Rust workspace and sibling crate sources, and
-the generated package from `python/build_stubs.py`. The Conda package targets
+the durable generated package sources in `python/package/cosmolkit/`.
+Direct source and editable builds use these same files without running the
+stub generator. Maintainers regenerate them after binding or version changes. The Conda package targets
 linux-64 and Python 3.12 or later. Wheel, Conda and native runtime versions
 follow the integrated workspace package version. These commands produce local
 artifacts; they do not upload packages. The docs task writes

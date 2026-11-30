@@ -89,9 +89,10 @@ def select_artifact(directory, kind, version):
     return path
 
 
-def generate_stubs():
+def generate_stubs(update=False):
     run([sys.executable, ROOT / "python/build_stubs.py", "--extractor",
-         ROOT / "target/pyo3-tools/bin/pyo3-introspection"])
+         ROOT / "target/pyo3-tools/bin/pyo3-introspection",
+         "--update-package" if update else "--check-package"])
     run([sys.executable, ROOT / "python/check_stubs.py"])
     run([sys.executable, ROOT / "python/registry_check.py"])
 
@@ -307,7 +308,7 @@ def main():
     parser.add_argument("pytest_args", nargs=argparse.REMAINDER)
     args = parser.parse_args()
     (STORE / "builds").mkdir(parents=True, exist_ok=True)
-    generate_stubs()
+    generate_stubs(update=args.command == "stubs")
     if args.command == "stubs":
         return
     if args.command == "check":

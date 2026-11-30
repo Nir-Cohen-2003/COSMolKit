@@ -4,3 +4,7 @@
 /__pycache__/
 /framework/__pycache__/
 /tests/__pycache__/
+
+/package/cosmolkit/_native*.so
+/package/cosmolkit/_native*.pyd
+/package/cosmolkit/__pycache__/

@@ -2,6 +2,7 @@
 import argparse
 import json
 import os
+import shutil
 from pathlib import Path
 import subprocess
 import sys
@@ -15,6 +16,11 @@ ROOT = HERE.parent
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--extractor", default="pyo3-introspection")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--update-package", action="store_true",
+                       help="refresh the durable distribution sources")
+    modes.add_argument("--check-package", action="store_true",
+                       help="check the durable distribution sources for drift")
     options = parser.parse_args()
     output = HERE / "artifacts/smoke"
     output.mkdir(parents=True, exist_ok=True)
@@ -48,6 +54,23 @@ def main():
     package = generate(library, official / "__init__.pyi", output / "package")
 
     print(f"Generated package: {package}")
+    durable = HERE / "package/cosmolkit"
+    names = ("__init__.py", "__init__.pyi", "py.typed")
+    if options.update_package:
+        durable.mkdir(parents=True, exist_ok=True)
+        for name in names:
+            shutil.copyfile(package / name, durable / name)
+        print(f"Updated distribution sources: {durable}")
+    elif options.check_package:
+        mismatches = [durable / name for name in names
+                      if not (durable / name).is_file()
+                      or (durable / name).read_bytes() != (package / name).read_bytes()]
+        if mismatches:
+            for path in mismatches:
+                print(f"Missing or stale distribution source: {path}", file=sys.stderr)
+            print("Run python/build_stubs.py --update-package to refresh them.", file=sys.stderr)
+            sys.exit(1)
+        print(f"Distribution sources are current: {durable}")
 
 
 if __name__ == "__main__":

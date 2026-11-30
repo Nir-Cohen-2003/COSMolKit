@@ -48,13 +48,14 @@ class PythonPackageWorkflowTests(unittest.TestCase):
                 workflow.wheel_glibc(wheel_235)
 
     def test_stub_generation_uses_documented_extractor_and_checks(self):
-        with patch.object(workflow, "run") as run:
-            workflow.generate_stubs()
-        commands = [call.args[0] for call in run.call_args_list]
-        self.assertEqual(commands[0], [workflow.sys.executable, workflow.ROOT / "python/build_stubs.py",
-                                       "--extractor", workflow.ROOT / "target/pyo3-tools/bin/pyo3-introspection"])
-        self.assertEqual(commands[1:], [[workflow.sys.executable, workflow.ROOT / "python/check_stubs.py"],
-                                        [workflow.sys.executable, workflow.ROOT / "python/registry_check.py"]])
+        for update, mode in ((False, "--check-package"), (True, "--update-package")):
+            with self.subTest(mode=mode), patch.object(workflow, "run") as run:
+                workflow.generate_stubs(update=update)
+                commands = [call.args[0] for call in run.call_args_list]
+                self.assertEqual(commands[0], [workflow.sys.executable, workflow.ROOT / "python/build_stubs.py",
+                                               "--extractor", workflow.ROOT / "target/pyo3-tools/bin/pyo3-introspection", mode])
+                self.assertEqual(commands[1:], [[workflow.sys.executable, workflow.ROOT / "python/check_stubs.py"],
+                                                [workflow.sys.executable, workflow.ROOT / "python/registry_check.py"]])
 
     def test_argument_vector_preserves_path_and_failure(self):
         with patch.object(workflow.subprocess, "run", side_effect=subprocess.CalledProcessError(1, ["pixi"])) as call:
