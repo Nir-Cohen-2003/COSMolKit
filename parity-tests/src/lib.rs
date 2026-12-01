@@ -4,6 +4,8 @@ pub mod chemistry;
 pub mod cli;
 pub mod corpus;
 pub mod descriptors;
+#[cfg(feature = "dsstox-msready")]
+pub mod dsstox_msready;
 pub mod fingerprints;
 pub mod fuzzy_fingerprints;
 pub mod geometry;

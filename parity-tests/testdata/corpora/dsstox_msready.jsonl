@@ -1,0 +1,2 @@
+{"id":"fixed:1","smiles":"CCO","target":"CCO","component_keys":["LFQSCWFLJHTTHZ-UHFFFAOYSA-N"],"whole_key":"LFQSCWFLJHTTHZ-UHFFFAOYSA-N","canonical_fragments":["CCO"]}
+{"id":"fixed:2","smiles":"CC(=O)O","target":"CC(=O)O","component_keys":["QTBSBXVTEAMEQO-UHFFFAOYSA-N"],"whole_key":"QTBSBXVTEAMEQO-UHFFFAOYSA-N","canonical_fragments":["CC(=O)O"]}

@@ -85,6 +85,10 @@ pub fn main() -> Result<()> {
             options.random_profiles,
             options.seed,
         )?);
+        #[cfg(feature = "dsstox-msready")]
+        if task == "dsstox_msready" && profiles != crate::dsstox_msready::profiles() {
+            return Err("DSSTox requires the ordered full-key and literal profiles".into());
+        }
         let task_contract: Option<String> = if matches!(
             task,
             "decompose_r_brics" | "find_r_brics_bonds" | "r_brics_cut_graph"
@@ -271,11 +275,16 @@ pub fn main() -> Result<()> {
                 let expected = tasks::unpack_row(&expected, profiles.len())?;
                 for (profile, (expected, actual)) in expected.into_iter().zip(actual).enumerate() {
                     let status = expected[0];
-                    let same = status <= 1
+                    #[allow(unused_mut)]
+                    let mut same = status <= 1
                         && (expected == actual
                             || (actual.first() == Some(&status)
                                 && value::decode(&expected[1..])?
                                     .equivalent(&value::decode(&actual[1..])?)));
+                    #[cfg(feature = "dsstox-msready")]
+                    if identity.task == "dsstox_msready" {
+                        same = crate::dsstox_msready::primary_equal(expected, &actual)?;
+                    }
                     let matching_error = tasks::matching_error(&identity.task, expected, &actual);
                     let (reference_timeout, actual_timeout) =
                         timeout_flags(&identity.task, expected, &actual);
@@ -295,18 +304,29 @@ pub fn main() -> Result<()> {
                             2 => undefined += 1,
                             4 => crashes += 1,
                             5 if matching_error => errors += 1,
-                            0 | 1 | 5 => failures += 1,
+                            0 | 1 | 5 => {
+                                // Exact spelling is reported but never determines the key gate.
+                                if identity.task != "dsstox_msready"
+                                    || profiles[profile]["projection"] == "full_key_set"
+                                {
+                                    failures += 1;
+                                }
+                            }
                             _ => return Err("unknown reference outcome status".into()),
                         }
                     }
-                    if reference_timeout || actual_timeout || !same {
+                    let capture = identity.task == "dsstox_msready"
+                        || reference_timeout
+                        || actual_timeout
+                        || !same;
+                    if capture {
                         let offset = expected
                             .iter()
                             .zip(&actual)
                             .position(|(a, b)| a != b)
                             .unwrap_or(expected.len().min(actual.len()));
                         let diagnostic = |bytes: &[u8]| -> Result<String> {
-                            if bytes.len() <= 8192 {
+                            if identity.task == "dsstox_msready" || bytes.len() <= 8192 {
                                 Ok(format!("{:?}", value::decode(&bytes[1..])?))
                             } else {
                                 let start = offset.saturating_sub(8).min(bytes.len());
@@ -319,6 +339,19 @@ pub fn main() -> Result<()> {
                                 ))
                             }
                         };
+                        #[cfg(feature = "dsstox-msready")]
+                        if identity.task == "dsstox_msready" {
+                            serde_json::to_writer(
+                                &mut report,
+                                &json!({"index":completed + index,
+                                "input": input, "profile":profiles[profile], "same":same,
+                                "reference_status":status, "actual_status":actual[0],
+                                "expected":crate::dsstox_msready::diagnostic(expected)?,
+                                "actual":crate::dsstox_msready::diagnostic(&actual)?}),
+                            )?;
+                            writeln!(report)?;
+                            continue;
+                        }
                         serde_json::to_writer(
                             &mut report,
                             &json!({"index": completed + index,

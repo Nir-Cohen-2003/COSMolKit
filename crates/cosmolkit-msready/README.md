@@ -9,9 +9,11 @@ include this leaf. Use `--features cap-msready` or `full,cap-msready`; select
 
 This implements a finite published MS-Ready concept, **not** historical
 v2.5.8/KNIME/Indigo or EPA production equivalence. Static source assets are not
-an execution oracle. Python snake_case and JS `withMsready` /
-`withMsreadyWithParams` projections are registered but actual MSReady language
-bindings are not delivered.
+an execution oracle. Python provides `Molecule.with_msready()`,
+`msready_from_smiles()` and an ordered batch API; see the
+[Python MSReady documentation](../../docs/source/python/msready_bulk.rst).
+JS `withMsready` / `withMsreadyWithParams` projections are registered; that
+registration does not establish delivery of a JS binding.
 
 ## Support catalogue and source order
 
@@ -143,7 +145,20 @@ maps and perception carriers and use no original coordinates for identity.
 Canonical isomeric SMILES preserves isotope labels, with stereo already absent.
 D/T stays labelled; ordinary explicit H folds with composed dispositions.
 Selected owner valence/aromaticity/H operations are reused, without generic
-cleanup, organometallic cleanup or an InChI graph roundtrip.
+cleanup, organometallic cleanup or an InChI graph roundtrip. Before group-rule
+matching and after each candidate edit, the core owner perceives aromaticity on
+a validation copy; stable atom and bond rows carry the resulting guard flags
+into matching and canonical candidate ranking. When the owner demotes an
+existing aromatic-order bond to a nonaromatic single or double bond, that order
+is also projected to keep the representation coherent. The validation-only
+neutral-nitro repair and unrelated state are not installed from the copy.
+
+An edit clears computed properties on its changed bond endpoints and hydrogen
+or charge participants, and on changed bonds, including an explicit-H transfer
+bond. Validation independently checks the expected invalidations and the full
+remaining protected state; ordinary properties and the original graph are
+preserved. The [DSSTox audit](../../dev/gap_reports/dsstox_msready_conformance.md)
+records the evidence, measured agreement and remaining differences.
 
 Every product requires real Standard InChI with default options, a full
 27-character key, engine version/diagnostics, exact normalized canonical SMILES,

@@ -190,3 +190,45 @@ cargo test -p cosmolkit-parity-tests --profile dev-test --features cosmolkit/op-
 These check selection, reproducibility, exact encoding, streaming checksums,
 allocation limits, fixed-case censuses and native adapter entrypoints. Ordinary
 chemistry regressions remain in their owning crates.
+
+## Local DSSTox MSReady audit
+
+The optional `dsstox-msready` feature registers `dsstox_msready`, using a small
+handwritten default recipe. The [DSSTox conformance audit](../dev/gap_reports/dsstox_msready_conformance.md)
+records the measured results and their limits. The 13 supplied workbooks have
+unknown release and redistribution provenance; keep them and their derivatives local. Run
+`uv sync --locked --python 3.13.12 --group dev` from the repository root to
+install the pinned reference and audit dependencies. Prepare into a fresh path
+and verify it before running. The manifest binds source and shard hashes,
+schemas, counts, tool and reference identity. An input row is selected when its syntax-only parsed graph
+contains carbon and no listed metal and its target generates valid independent
+RDKit Standard InChIKeys. This operational criterion keeps metal-free salts and
+carbon-only CO2/carbonates, treats B, Si, Ge, As, Sb, Te and Po as nonmetals,
+and is not a complete chemical taxonomy. Target classification disagreement,
+input and reference errors, missing fields, and all source rows remain in the
+Parquet census. Nonblank targets on metal/no-carbon excluded inputs are recorded
+as not evaluated; blank targets remain counted. CXSMILES metadata remains
+part of its structure. No independent list separator was observed; dots denote
+one disconnected graph.
+
+```bash
+.venv/bin/python parity-tests/tools/dsstox_msready.py prepare data/DSSTox_dump /absolute/new-snapshot
+.venv/bin/python parity-tests/tools/dsstox_msready.py verify /absolute/new-snapshot
+cargo run -p cosmolkit-parity-tests --release --features dsstox-msready,cosmolkit/op-contracts-strict -- prepare --task dsstox_msready --corpus /absolute/new-snapshot/selection.jsonl --threads 4
+cargo test -p cosmolkit-parity-tests --release --features dsstox-msready,cosmolkit/op-contracts-strict --test corpus -- --task dsstox_msready --corpus /absolute/new-snapshot/selection.jsonl --threads 4
+.venv/bin/python parity-tests/tools/dsstox_msready.py summarize /path/to/dsstox_msready.jsonl /absolute/new-results.jsonl --executable /absolute/path/to/corpus-test-executable --selection /absolute/new-snapshot/selection.jsonl
+```
+
+Use `--baseline /path/to/baseline-report.jsonl` for a row-paired final summary.
+The key projection compares the sorted distinct full keys of every target
+fragment against every Native product; extra retained organic components are
+mismatches. Whole-disconnected keys are recorded separately and are not
+compared to individual product keys. The literal projection compares the raw
+target cell to product SMILES joined in Native output order, once per distinct
+product. It is reported separately and does not by itself fail the key gate.
+The diagnostic summary independently canonicalizes each fragment and reports
+multiplicity differences. Both profiles evaluate the same public indexed batch
+once per window. The report records every row and product, including failures;
+reference preparation never invokes Native and comparison never regenerates
+references. Always use the same frozen selection and reference cache for paired
+runs. A nonzero corpus exit remains expected when key mismatches exist.

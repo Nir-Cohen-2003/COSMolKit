@@ -61,6 +61,81 @@ pub fn standardize_smiles(
     run(&record.topology, &record.properties, params, link, true)
 }
 
+/// Prepare only the Native rule guards; the perception copy has no commit authority.
+fn perceive_rule_aromaticity(
+    current: &mut TopologyBlock,
+    validation: TopologyBlock,
+) -> Result<(), MsReadyFailure> {
+    use cosmolkit_core::{SanitizeOperations, SanitizeParams, sanitize_owned_topology};
+
+    // Native behavior: the pinned group appearances in rules.rs guard against
+    // aromatic atoms/bonds. The core owner supplies those annotations before
+    // matching, using the same ring/valence prerequisites as finalization.
+    // The guarded nitro validation copy is the only permitted normalization on
+    // this observation path. Project flags by stable row and, when the owner
+    // demotes an aromatic-order bond, its single/double Kekule order. Never
+    // install validation-only nitro edits, charges, H, properties, or other state.
+    // Native complexity: owner sanitization consumes the existing nitro
+    // validation copy; linear projection runs initially and on each candidate
+    // before ranking. Owner ring/valence costs are retained per observation.
+    let operations = SanitizeOperations::PROPERTIES
+        | SanitizeOperations::SYMM_RINGS
+        | SanitizeOperations::KEKULIZE
+        | SanitizeOperations::SET_AROMATICITY;
+    let perceived = sanitize_owned_topology(validation, &SanitizeParams { operations })
+        .map_err(|error| {
+            let kind = if matches!(error, cosmolkit_core::SanitizeError::Properties { .. }) {
+                MsReadyFailureKind::InvalidValence
+            } else {
+                MsReadyFailureKind::OwnerError
+            };
+            MsReadyFailure::new(kind, MsReadyStage::Normalization, error.to_string())
+        })?
+        .topology;
+    if current.atoms.len() != perceived.atoms.len()
+        || current.bonds.len() != perceived.bonds.len()
+        || current.atoms.iter().zip(&perceived.atoms).any(|(a, b)| {
+            a.id() != b.id() || a.atomic_number() != b.atomic_number() || a.isotope() != b.isotope()
+        })
+        || current
+            .bonds
+            .iter()
+            .zip(&perceived.bonds)
+            .any(|(a, b)| a.id() != b.id() || a.begin() != b.begin() || a.end() != b.end())
+    {
+        return Err(MsReadyFailure::new(
+            MsReadyFailureKind::InvariantViolation,
+            MsReadyStage::Normalization,
+            "aromaticity observation changed atom or bond row correspondence",
+        ));
+    }
+    for (atom, observed) in current.atoms.iter_mut().zip(&perceived.atoms) {
+        atom.set_aromatic(observed.is_aromatic());
+    }
+    for (bond, observed) in current.bonds.iter_mut().zip(&perceived.bonds) {
+        // Nitro repair only touches original single/double bonds, so an
+        // original aromatic-order bond cannot carry a validation-only edit.
+        if bond.order() == cosmolkit_model::BondOrder::Aromatic
+            && !observed.is_aromatic()
+            && matches!(
+                observed.order(),
+                cosmolkit_model::BondOrder::Single | cosmolkit_model::BondOrder::Double
+            )
+        {
+            bond.set_order(observed.order());
+        }
+        bond.set_aromatic(observed.is_aromatic());
+    }
+    Ok(())
+}
+
+/// Re-observe guard state after a candidate edit, without committing the
+/// validation-only nitro repair or any other perception-copy changes.
+pub(crate) fn refresh_rule_aromaticity(current: &mut TopologyBlock) -> Result<(), MsReadyFailure> {
+    let validation = crate::rewrite::nitro_validation_graph(current)?;
+    perceive_rule_aromaticity(current, validation)
+}
+
 fn input_link(params: &MsReadyParams, source: Option<&str>) -> MsReadyInputLink {
     MsReadyInputLink {
         record_id: params.record_id.clone(),
@@ -306,6 +381,8 @@ fn run(
             crate::validate::strict_owner_valence(&validation)
                 .map_err(|e| remap_error(e, &mapping))?;
             retained_metal_states(&validation).map_err(|e| remap_error(e, &mapping))?;
+            perceive_rule_aromaticity(&mut current, validation)
+                .map_err(|e| remap_error(e, &mapping))?;
             let mut seen = BTreeSet::from([canonical_graph_key(&current)?]);
             loop {
                 let before = canonical_graph_key(&current)?;

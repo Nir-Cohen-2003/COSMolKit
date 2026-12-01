@@ -178,13 +178,36 @@ fn normalize_group_rules_with_finder_and_observer(
                 let mut valid_candidates = Vec::with_capacity(matches.len());
                 for candidate in matches {
                     let (
-                        next,
+                        mut next,
                         step_mapping,
                         formula_before,
                         formula_after,
                         charge_before,
                         charge_after,
                     ) = apply_candidate(&current, &candidate).map_err(|mut error| {
+                        error.evidence.location.rule_id = Some(rule.id().to_owned());
+                        error.evidence.location.atom_indices = candidate
+                            .atom_rows
+                            .iter()
+                            .filter_map(|row| {
+                                input_to_current.atoms.new_to_old[*row].map(|id| id.index())
+                            })
+                            .collect();
+                        error.evidence.location.bond_indices = candidate
+                            .bond_rows
+                            .iter()
+                            .filter_map(|row| {
+                                input_to_current.bonds.new_to_old[*row].map(|id| id.index())
+                            })
+                            .collect();
+                        error
+                    })?;
+                    // Native guard state must reflect every candidate's edited
+                    // graph before its canonical rank and visited-state key are
+                    // computed. This observation preserves rows and non-aromatic
+                    // data except owner-demoted aromatic-order bonds; candidate
+                    // discovery and edit-budget order are unchanged.
+                    crate::pipeline::refresh_rule_aromaticity(&mut next).map_err(|mut error| {
                         error.evidence.location.rule_id = Some(rule.id().to_owned());
                         error.evidence.location.atom_indices = candidate
                             .atom_rows
@@ -358,7 +381,13 @@ fn apply_candidate(
     let mut edit = topology
         .begin_batch_edit()
         .map_err(|error| failure(Kind::OwnerError, error.to_string()))?;
+    // Native behavior: invalidate computed atom properties on exactly the
+    // edited old/new bond endpoints and H/charge participants, matching the
+    // independent protected-state validation below. Untouched ordinary and
+    // computed metadata remain intact. Complexity: one ordered-set insertion
+    // per endpoint/participant and one clear per distinct touched atom.
     let mut touched_bonds = BTreeSet::new();
+    let mut touched_atoms = BTreeSet::new();
     for change in &candidate.bond_changes {
         let bond_id = BondId::new(change.row);
         if !touched_bonds.insert(change.row) {
@@ -374,15 +403,16 @@ fn apply_candidate(
         let bond = edit
             .bond_mut(bond_id)
             .map_err(|error| failure(Kind::OwnerError, error.to_string()))?;
+        touched_atoms.extend([bond.begin().index(), bond.end().index()]);
         bond.set_order(change.order);
         if let Some((begin, end)) = change.endpoints {
+            touched_atoms.extend([begin, end]);
             bond.set_endpoints(AtomId::new(begin), AtomId::new(end));
         }
         clear_edited_bond_stereo(bond)?;
         bond.clear_computed_props()
             .map_err(|error| failure(Kind::OwnerError, error.to_string()))?;
     }
-    let mut touched_atoms = BTreeSet::new();
     for change in &candidate.charge_changes {
         let atom = edit
             .atom_mut(AtomId::new(change.row))
@@ -391,6 +421,10 @@ fn apply_candidate(
         touched_atoms.insert(change.row);
     }
     if let Some(transfer) = candidate.hydrogen_transfer {
+        touched_atoms.extend([transfer.donor, transfer.acceptor]);
+        if let HydrogenCarrier::ExplicitAtom { atom, .. } = transfer.carrier {
+            touched_atoms.insert(atom);
+        }
         apply_hydrogen_transfer(&mut edit, transfer, &mut touched_atoms, &mut touched_bonds)?;
     }
     for row in touched_atoms {
@@ -595,6 +629,11 @@ fn validate_candidate_state(
                 expected.set_endpoints(AtomId::new(begin), AtomId::new(end));
             }
             clear_edited_bond_stereo(&mut expected)?;
+            // Native expected state mirrors the application's computed-only
+            // invalidation; ordinary properties still participate in full equality.
+            expected
+                .clear_computed_props()
+                .map_err(|error| failure(Kind::InvariantViolation, error.to_string()))?;
         }
         if let Some(HydrogenTransfer {
             carrier: HydrogenCarrier::ExplicitAtom { bond, atom, .. },
@@ -619,6 +658,9 @@ fn validate_candidate_state(
             };
             expected.set_endpoints(AtomId::new(begin), AtomId::new(end));
             clear_edited_bond_stereo(&mut expected)?;
+            expected
+                .clear_computed_props()
+                .map_err(|error| failure(Kind::InvariantViolation, error.to_string()))?;
         }
         if expected != after.bonds[new_id.index()] {
             return Err(failure(
