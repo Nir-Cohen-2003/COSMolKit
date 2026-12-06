@@ -88,3 +88,6 @@ mod removed {
 
 absent_types!("cap-valence"; ValenceParams);
 absent_types!("cap-rings"; RingSearchParams);
+
+absent_methods!("cap-msready"; with_msready, with_msready_with_params);
+absent_types!("cap-msready"; MsReadyParams, MsReadyResult, msready_from_smiles);

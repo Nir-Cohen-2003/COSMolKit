@@ -15,7 +15,7 @@ DEPENDENCIES = [
      "cosmolkit-model cosmolkit-macros cosmolkit-core cosmolkit-descriptors "
      "cosmolkit-alignment cosmolkit-batch cosmolkit-bio cosmolkit-conformer "
      "cosmolkit-depict cosmolkit-fingerprints cosmolkit-forcefields cosmolkit-inchi "
-     "cosmolkit-io cosmolkit-reaction cosmolkit-search cosmolkit-smiles cosmolkit-standardize cosmolkit-stereo cosmolkit-tautomer"),
+     "cosmolkit-io cosmolkit-reaction cosmolkit-search cosmolkit-smiles cosmolkit-standardize cosmolkit-stereo cosmolkit-tautomer cosmolkit-msready"),
     ("crates/cosmolkit-alignment/Cargo.toml", "dependencies", "cosmolkit-core cosmolkit-model cosmolkit-types cosmolkit-search cosmolkit-macros"),
     ("crates/cosmolkit-batch/Cargo.toml", "dependencies", "cosmolkit-model cosmolkit-io cosmolkit-macros"),
     ("crates/cosmolkit-bio/Cargo.toml", "dependencies", "cosmolkit-model cosmolkit-types cosmolkit-macros"),
@@ -36,6 +36,7 @@ DEPENDENCIES = [
     ("crates/cosmolkit-io/Cargo.toml", "dependencies", "cosmolkit-bio cosmolkit-core cosmolkit-depict cosmolkit-model cosmolkit-search cosmolkit-types cosmolkit-macros"),
     ("crates/cosmolkit-io/Cargo.toml", "dev-dependencies", "cosmolkit-model"),
     ("crates/cosmolkit-model/Cargo.toml", "dependencies", "cosmolkit-types"),
+    ("crates/cosmolkit-msready/Cargo.toml", "dependencies", "cosmolkit-core cosmolkit-descriptors cosmolkit-inchi cosmolkit-model cosmolkit-search cosmolkit-smiles cosmolkit-types"),
     ("crates/cosmolkit-reaction/Cargo.toml", "dependencies", "cosmolkit-types cosmolkit-model cosmolkit-core cosmolkit-search cosmolkit-smiles cosmolkit-cx cosmolkit-macros"),
     ("crates/cosmolkit-reaction/Cargo.toml", "dev-dependencies", "cosmolkit-model"),
     ("crates/cosmolkit-search/Cargo.toml", "dependencies", "cosmolkit-cx cosmolkit-core cosmolkit-model cosmolkit-types cosmolkit-smiles cosmolkit-macros"),

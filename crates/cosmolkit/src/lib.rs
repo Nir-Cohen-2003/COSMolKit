@@ -166,6 +166,19 @@ pub use inchi::{
     InchiDiagnostic, InchiDiagnosticLevel, InchiReadParams, InchiResult, InchiWriteParams,
     inchi_to_key,
 };
+#[cfg(feature = "cap-msready")]
+mod msready;
+#[cfg(feature = "cap-msready")]
+pub use cosmolkit_msready::{
+    MsReadyAtomDisposition, MsReadyAtomDispositionKind, MsReadyCompositionEntry, MsReadyEvent,
+    MsReadyEventKind, MsReadyExclusion, MsReadyFailure, MsReadyFailureEvidence, MsReadyFailureKind,
+    MsReadyHydrogenDisposition, MsReadyHydrogenDispositionKind, MsReadyIdentifierDiagnostics,
+    MsReadyInputLink, MsReadyLocation, MsReadyOrigin, MsReadyOriginal, MsReadyParams,
+    MsReadyProduct, MsReadyProtonCarrier, MsReadyResult, MsReadyRunInfo, MsReadyStage,
+    MsReadyStatus, MsReadyWarning,
+};
+#[cfg(feature = "cap-msready")]
+pub use msready::msready_from_smiles;
 #[cfg(feature = "cap-reaction")]
 mod reaction;
 #[cfg(all(feature = "cap-reaction", not(feature = "cap-smiles")))]

@@ -3,7 +3,10 @@ use crate::{Result, tasks};
 use serde_json::{Value, json};
 
 pub fn sample(task: &str, count: usize, seed: u64) -> Result<Vec<Value>> {
-    if count == 0 || crate::special::input(task).is_some() {
+    if count == 0
+        || crate::special::input(task).is_some()
+        || (cfg!(feature = "dsstox-msready") && task == "dsstox_msready")
+    {
         return Ok(Vec::new());
     }
     let mut state = seed;
@@ -213,7 +216,9 @@ mod tests {
             assert_eq!(a, sample(task, 4, 20260306).unwrap());
             assert_eq!(
                 a.len(),
-                if crate::special::input(task).is_some() {
+                if crate::special::input(task).is_some()
+                    || (cfg!(feature = "dsstox-msready") && task == "dsstox_msready")
+                {
                     0
                 } else {
                     4

@@ -198,6 +198,11 @@ def _iter_outcomes(
     task: str, profiles: Sequence[Profile], smiles: Iterable[str]
 ) -> Iterator[list[bytes]]:
     for text in smiles:
+        if task == "dsstox_msready":
+            record = json.loads(text)
+            values = {"full_key_set": sorted(set(record["component_keys"])), "literal_smiles": record["target"]}
+            yield [b"\0" + encode(values[p["projection"]]) for p in profiles]
+            continue
         if task in special.TASKS:
             try:
                 result = special.observe(task, text)
@@ -322,7 +327,7 @@ def generate(pool, request, task):
                 encoded = text.encode("utf-8")
                 input_digest.update(struct.pack("<Q", len(encoded)))
                 input_digest.update(encoded)
-            if structured and name not in special.TASKS and name != "bio_pdb_output":
+            if structured and name not in special.TASKS and name not in ("bio_pdb_output", "dsstox_msready"):
                 decoded = [json.loads(line) for line in batch]
                 if any(not isinstance(row, dict) or set(row) != {"smiles"}
                        or not isinstance(row["smiles"], str) for row in decoded):

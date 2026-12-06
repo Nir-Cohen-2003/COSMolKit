@@ -38,7 +38,7 @@ pub const TASKS: &[(&str, &str)] = &[
 ];
 
 pub fn available() -> Vec<(&'static str, &'static str)> {
-    TASKS
+    let mut all: Vec<_> = TASKS
         .iter()
         .chain(crate::descriptors::TASKS)
         .chain(crate::chemistry::TASKS)
@@ -48,11 +48,16 @@ pub fn available() -> Vec<(&'static str, &'static str)> {
         .chain(crate::bio::TASKS)
         .chain(crate::special::TASKS)
         .copied()
-        .collect()
+        .collect();
+    #[cfg(feature = "dsstox-msready")]
+    all.extend_from_slice(crate::dsstox_msready::TASKS);
+    all
 }
 
 pub fn fixed_input(task: &str) -> Option<&'static str> {
     match task {
+        #[cfg(feature = "dsstox-msready")]
+        "dsstox_msready" => Some("testdata/corpora/dsstox_msready.jsonl"),
         "bio_pdb_output" => Some("testdata/bio/small.jsonl"),
         _ => crate::special::input(task),
     }
@@ -94,6 +99,10 @@ impl WriterProfile {
 }
 
 pub fn profiles(task: &str) -> Result<Vec<serde_json::Value>> {
+    #[cfg(feature = "dsstox-msready")]
+    if task == "dsstox_msready" {
+        return Ok(crate::dsstox_msready::profiles());
+    }
     if crate::inchi::TASKS.iter().any(|(name, _)| *name == task) {
         return crate::inchi::profiles(task);
     }
@@ -147,6 +156,10 @@ pub fn profiles(task: &str) -> Result<Vec<serde_json::Value>> {
 }
 
 pub fn normalize_profile(task: &str, profile: serde_json::Value) -> Result<serde_json::Value> {
+    #[cfg(feature = "dsstox-msready")]
+    if task == "dsstox_msready" {
+        return crate::dsstox_msready::normalize(profile);
+    }
     if crate::inchi::TASKS.iter().any(|(name, _)| *name == task) {
         return crate::inchi::normalize(task, profile);
     }
@@ -765,6 +778,10 @@ pub fn evaluate(
     threads: usize,
     pool: &rayon::ThreadPool,
 ) -> Result<Vec<Vec<Vec<u8>>>> {
+    #[cfg(feature = "dsstox-msready")]
+    if task == "dsstox_msready" {
+        return crate::dsstox_msready::evaluate(profiles, rows, pool);
+    }
     if crate::special::input(task).is_some() {
         return crate::special::evaluate(task, rows, pool);
     }

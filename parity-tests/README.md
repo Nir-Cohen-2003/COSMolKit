@@ -232,3 +232,83 @@ cargo test -p cosmolkit-parity-tests --profile dev-test --features cosmolkit/op-
 These check selection, reproducibility, exact encoding, streaming checksums,
 allocation limits, fixed-case censuses and native adapter entrypoints. Ordinary
 chemistry regressions remain in their owning crates.
+
+
+## Local DSSTox MSReady audit
+
+The optional `dsstox-msready` task uses the scalar Native MSReady facade.
+Its full-key profile compares sorted distinct Standard InChIKeys for **all**
+products with independently generated target-fragment keys; an extra retained
+organic product is a mismatch. The literal profile compares the target text
+with product SMILES in Native order. Failures remain failures. Generic reports
+show mismatches and errors; they do not reproduce the historical all-row
+product diagnostics or canonicalized-SMILES metric.
+
+The historical audit used 13 locally supplied workbooks of unverified exact
+release provenance. Useful authoritative downloads are [EPA's DSSTox page](https://www.epa.gov/comptox-tools/downloadable-computational-toxicology-data),
+[version 7 DOI](https://doi.org/10.23645/epacomptox.5588566.v7), and its
+[April 2024 folder](https://clowder.edap-cluster.com/datasets/61147fefe4b0856fdc65639b#folderId=6616d85ce4b063812d70fc8f) containing `DSSTox_Feb_2024.zip`.
+These do not establish the origin of the supplied bytes. The historical
+manifest SHA-256 was `8a7ea0cfaff629f010fbccd2ffd595a4f96c9f87dc9e4728d64b23be08a771a3`
+and frozen selection SHA-256 was `863e197f4fc7371a4c65092287a7f2d4aa0128b3ddd7aee6790cb394806eee55`.
+The supplied workbook byte identities from the historical manifest are:
+
+| Workbook number | Rows | SHA-256 |
+|---:|---:|---|
+| 1 | 100,000 | `dcd4889cf1276c93408b210035e67c2e457b2c43dd730bcdff6603f68abaff77` |
+| 2 | 100,000 | `1524a9c6ee2b0a391f474e405b14408d1e97c370d054aacdf0991de7f7ffd046` |
+| 3 | 100,000 | `ef4cb24055f0887584653a1f9a8097da3c6564a817656c7cf72f13463f6721dc` |
+| 4 | 100,000 | `5a212b3e9bc0169990ded4ca971f532482f4b8a2e824b8f3fa98a4a6065803fe` |
+| 5 | 100,000 | `3c516ced8acc688c41ac6e385323404e6338cae34aa472cdae725a433e343cd2` |
+| 6 | 100,000 | `1f706689d2a02d407babc3d5515957f89db1d20fa83431287e8f725ec7563d06` |
+| 7 | 100,000 | `247f76234b6f115a0e6efbfcaf70698d30832401764de85fbd48ca2b5f1d3fe2` |
+| 8 | 100,000 | `9a0b3d81aabab68c7b48c0e8a49f7d2e5dc4c6dd7ce23a005d4dde1e3c64fff1` |
+| 9 | 100,000 | `e00c37487928ad96e743a3fb355cee0efb5ca727cb0811c94575ac18d42aadd7` |
+| 10 | 100,000 | `53d00d0073b31b8816cdf64df4496c2f72a4fe1a9d3c6e8bb33007ea84fb5ec9` |
+| 11 | 100,000 | `13ed36c44e4de40fddde931407a01c1df1c11e3aeb8717e88574c1e4cb44bde4` |
+| 12 | 100,000 | `1f3e019135031362ab2cf2512a87d7b1d7e2c0b91f50e9976edccbfa21dff574` |
+| 13 | 18,248 | `a3a4a18cf9dace12f276cffb400b0146d6b905eeed9d1e29e025f69ecea385ba` |
+
+The preparation reads the first sheet in numeric workbook order with Polars
+2.2.0 using its calamine engine via fastexcel 0.21.0, checks schema and retains physical row identity,
+duplicates, missing values and failures. Its carbon/no-listed-metal filter is
+only an audit selection; it does not change Native chemistry. B, Si, Ge, As,
+Sb, Te and Po count as nonmetals; CO2 and metal-free carbonates qualify, and
+metal-free spectator salts remain eligible. Wildcards and syntax failures are
+recorded separately. It derives
+expected keys from `MS_READY_SMILES`, not the original record's `INCHIKEY`.
+No workbook or bulk derivative is included in Git.
+
+For a fresh snapshot, use the pinned reference environment above, install
+`polars==2.2.0` and `fastexcel==0.21.0`, and keep the preparation script
+unchanged until verification completes. Supply the 13 workbooks as
+`DSSToxDump1.xlsx` through `DSSToxDump13.xlsx` and choose a new external output
+directory:
+
+```bash
+.venv/bin/python parity-tests/tools/dsstox_msready.py prepare /path/to/workbooks /path/to/new-snapshot
+.venv/bin/python parity-tests/tools/dsstox_msready.py verify /path/to/new-snapshot
+cargo run -p cosmolkit-parity-tests --release --features dsstox-msready,cosmolkit/op-contracts-strict -- prepare --task dsstox_msready --corpus /path/to/new-snapshot/selection.jsonl
+cargo test -p cosmolkit-parity-tests --release --features dsstox-msready,cosmolkit/op-contracts-strict --test corpus -- --task dsstox_msready --corpus /path/to/new-snapshot/selection.jsonl
+```
+
+Use `--profiles` with the same explicit profile file in both commands to run
+key or literal checks separately. For the current pinned reference, a key-only
+file contains `{"dsstox_msready":[{"projection":"full_key_set","reference":"rdkit-2026.09.3"}]}`.
+A new snapshot binds the current reference version and tool hashes; it must not
+be confused with the historical 2026.09.2 snapshot.
+
+The historical integrated-code audit read 1,218,248 rows and selected 726,865.
+Full-key matches improved from 539,918 to 722,730, with 182,812 paired gains and
+zero losses; 2,270 successful key differences and 1,865 Native errors remained.
+Both historical corpus commands exited 1. These are historical results with
+RDKit 2026.09.2, not results of this standalone branch or claims of EPA/KNIME
+identity. A fresh audit must report its own reference and results.
+
+A fresh standalone key-only run against RDKit 2026.09.3 selected the same
+726,865 row identities with identical inputs, targets and expected component
+and whole keys; one canonical-fragment spelling differs from the historical
+snapshot. It matched 722,730 full-key sets, with 2,270 successful key differences
+and 1,865 Native errors; the command exited 1. The 4,135 nonmatching row indices
+were identical to the historical corrected run. This fresh run did not measure
+bulk literal or canonicalized-SMILES agreement.
